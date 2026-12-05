@@ -1,11 +1,13 @@
 ## Implemented learning sequence
 
-The current input device is the virtual six-button Braille cell in the browser. A physical ESP32/BLE adapter can be added after its transport and packet format are specified.
+The browser keeps the virtual six-button Braille cell. A classic Arduino Nano can also send button events over USB serial to the local Node bridge after the learner approves the peripheral in Settings. The physical pin map remains to be configured for the actual wiring.
 
 ```mermaid
 sequenceDiagram
     actor Learner
     participant UI as React pages and virtual device
+    participant Nano as Classic Nano over USB
+    participant Bridge as Local Node USB bridge
     participant API as Local Node API
     participant DB as Local PostgreSQL
     participant Muse as Muse Glimmer via OpenRouter
@@ -45,9 +47,24 @@ sequenceDiagram
     API->>DB: Store or verify credential and create session
     API-->>UI: Learner and HttpOnly session cookie
 
+    opt Learner connects a USB Nano in Settings
+        UI->>Bridge: GET /api/device/ports
+        Bridge-->>UI: Discovered USB serial ports
+        Learner->>UI: Select port and request connection
+        UI->>Bridge: POST /api/device/request
+        Bridge-->>UI: Waiting for explicit approval
+        Learner->>UI: Approve peripheral
+        UI->>Bridge: POST /api/device/approve
+        Bridge->>Nano: Open serial port and send HELLO?
+        Nano-->>Bridge: HELLO protocol, device ID, firmware version
+        Bridge->>DB: Register device ID and firmware version
+        Bridge-->>UI: Connected status and event stream
+        UI->>Bridge: Claim active input tab
+    end
+
     Learner->>UI: Open a lesson or practice path
     UI->>API: GET /api/lessons/:id and POST /api/sessions
-    API->>DB: Read lesson and create learner session
+    API->>DB: Read lesson and create learner session with connected or virtual device
     API-->>UI: Lesson and session ID
 
     loop Until each letter in the lesson is solved
@@ -56,7 +73,13 @@ sequenceDiagram
         API->>API: Rank remaining letters by estimated recall
         API-->>UI: Next letter and exercise ID
         UI-->>Learner: Display and optionally speak target letter
-        Learner->>UI: Toggle six dots by button or keyboard
+        Learner->>UI: Toggle six dots by browser button or keyboard
+        opt Physical Nano input
+            Learner->>Nano: Press dot, Confirm, or Clear button
+            Nano-->>Bridge: Debounced, versioned serial event
+            Bridge-->>UI: Validated event to active tab only
+            UI->>UI: Apply existing lesson action
+        end
         UI->>API: POST /api/exercises/:id/attempts
         API->>API: Compare six-bit mask to Braille answer
         API->>DB: Save attempt and update knowledge state

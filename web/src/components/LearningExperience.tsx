@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, RotateCcw, Volume2, Sparkles, Keyboard, Check } from 'lucide-react'
+import { ArrowRight, RotateCcw, Volume2, Sparkles, Keyboard, Check, Cpu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { api, type AttemptResult, type Exercise, type Hint, type NextExercise } from '@/lib/api'
 import { virtualBrailleDevice } from '@/lib/device'
 import { useLanguage, type Language } from '@/lib/language-context'
 import { registerLessonVoiceActions, type LessonVoiceAction, type LessonVoiceOutcome } from '@/lib/voice-actions'
+import { useDevice } from '@/lib/device-context'
 
 function speak(text: string, enabled: boolean, language: Language) {
   if (!enabled || !('speechSynthesis' in window)) return
@@ -19,6 +20,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   lessonId: number; audioEnabled: boolean; onComplete?: () => void
 }) {
   const { language, t } = useLanguage()
+  const device = useDevice()
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [mask, setMask] = useState(0)
@@ -29,6 +31,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   const [error, setError] = useState('')
   const [complete, setComplete] = useState(false)
   const startedAt = useRef(0)
+  const deviceConfirmBusy = useRef(false)
 
   async function loadNext(id: number) {
     setBusy(true); setError('')
@@ -48,7 +51,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   async function start() {
     setBusy(true); setError('')
     try {
-      const session = await api<{ session_id: number }>('/sessions', 'POST', { lessonId })
+      const session = await api<{ session_id: number }>('/sessions', 'POST', { lessonId, deviceClientId: device.readyForInput ? device.clientId : undefined })
       setSessionId(session.session_id)
       return await loadNext(session.session_id)
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start lesson.'); return false }
@@ -118,6 +121,15 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
 
   useEffect(() => registerLessonVoiceActions(handleVoiceAction))
 
+  useEffect(() => device.onInput(input => {
+    if (input.type === 'dot') { void handleVoiceAction('toggle_dot', input.dot); return }
+    if (input.type === 'clear') { void handleVoiceAction('clear', null); return }
+    if (deviceConfirmBusy.current) return
+    deviceConfirmBusy.current = true
+    const action = !sessionId ? 'start' : feedback?.isCorrect ? 'next' : 'check'
+    void handleVoiceAction(action, null).finally(() => { deviceConfirmBusy.current = false })
+  }))
+
   useEffect(() => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
   }, [language])
@@ -133,6 +145,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   })
 
   return <section className="practice" aria-labelledby="practice-title">
+    {device.readyForInput && <p className="connected-device" role="status"><Cpu size={17} aria-hidden="true" />{t('USB Braille device connected')}: {device.status.device?.id}</p>}
     <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {number}', { number: exercise.sequence_number }) : t('Ready when you are')}</span></div>
     <div className="work-grid"><div className="ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
       {complete ? <div className="state-panel"><Check size={40} aria-hidden="true" /><h3>{t('You finished this lesson.')}</h3><p>{t('Your attempts and progress have been saved.')}</p><Button onClick={() => { setComplete(false); setSessionId(null) }}>{t('Practice again')}</Button></div>

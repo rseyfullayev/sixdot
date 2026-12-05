@@ -141,6 +141,81 @@ try {
   await page.click('.side-link[href="/settings"]')
   await page.waitForFunction(() => location.pathname === '/settings')
   await page.waitForSelector('#daily-goal')
+  const realDeviceApi = await page.evaluate(async () => {
+    const [ports, status] = await Promise.all([fetch('/api/device/ports'), fetch('/api/device/status')])
+    return { portsStatus: ports.status, ports: (await ports.json()).ports, statusStatus: status.status, phase: (await status.json()).phase }
+  })
+  assert.equal(realDeviceApi.portsStatus, 200)
+  assert.ok(Array.isArray(realDeviceApi.ports))
+  assert.equal(realDeviceApi.statusStatus, 200)
+  assert.equal(realDeviceApi.phase, 'disconnected')
+  const rejectedPath = await page.evaluate(async () => {
+    const response = await fetch('/api/device/request', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: '/dev/not-discovered' }) })
+    return { status: response.status, error: (await response.json()).error }
+  })
+  assert.equal(rejectedPath.status, 409)
+  assert.match(rejectedPath.error, /Select an available USB/)
+  const streamedStatus = await page.evaluate(() => new Promise((resolve, reject) => {
+    const source = new EventSource('/api/device/events?clientId=' + crypto.randomUUID())
+    const timer = setTimeout(() => { source.close(); reject(new Error('No device status event received.')) }, 3000)
+    source.addEventListener('status', event => { clearTimeout(timer); source.close(); resolve(JSON.parse(event.data)) })
+  }))
+  assert.equal(streamedStatus.phase, 'disconnected')
+  await page.evaluate(() => {
+    const previousFetch = window.fetch.bind(window)
+    const pending = { phase: 'waiting_approval', message: 'Approve this USB device to connect.', pending: { requestId: '11111111-1111-4111-8111-111111111111', label: 'Nano USB (test port)', expiresAt: Date.now() + 60000 }, device: null }
+    const disconnected = { phase: 'disconnected', message: 'USB device disconnected.', pending: null, device: null }
+    window.fetch = (input, init) => {
+      const path = String(input)
+      let data
+      if (path === '/api/device/ports') data = { ports: [{ id: '/dev/cu.usbserial-test', label: 'Nano USB (test port)' }] }
+      else if (path === '/api/device/request') data = pending
+      else if (path === '/api/device/reject' || path === '/api/device/disconnect') data = disconnected
+      else if (path === '/api/device/approve') data = { phase: 'connected', message: 'USB device connected.', pending: null, device: { id: 'SIXDOTS-DEMO', firmwareVersion: '1.0', label: 'Nano USB (test port)' } }
+      else return previousFetch(input, init)
+      return Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } }))
+    }
+  })
+  await page.click('.usb-connect .usb-actions button:first-child')
+  await page.waitForFunction(() => document.querySelector('#usb-port')?.value === '/dev/cu.usbserial-test')
+  await page.click('.usb-connect .usb-actions button:last-child')
+  await page.waitForSelector('.usb-approval')
+  assert.ok(await page.$('.usb-device-heading svg'), 'microprocessor icon should be visible')
+  await page.click('.usb-approval .usb-actions button:last-child')
+  await page.waitForFunction(() => !document.querySelector('.usb-approval'))
+  await page.click('.usb-connect .usb-actions button:last-child')
+  await page.waitForSelector('.usb-approval')
+  await page.evaluate(() => {
+    window.EventSource = class {
+      listeners = {}
+      constructor() { window.__deviceStream = this }
+      addEventListener(name, listener) { this.listeners[name] = listener }
+      emit(name, value) { this.listeners[name]?.({ data: JSON.stringify(value) }) }
+      close() {}
+    }
+  })
+  await page.click('.usb-approval .usb-actions button:first-child')
+  await page.waitForFunction(() => document.querySelector('.usb-device-heading small')?.textContent === 'Connected')
+  await page.waitForFunction(() => Boolean(window.__deviceStream?.listeners.input))
+  await page.evaluate(() => { window.__deviceStream.emit('input', { type: 'dot', dot: 1, sequence: 0, connectionId: 'test' }) })
+  await page.waitForFunction(() => document.querySelector('.device-test-result')?.textContent === 'Raised dots: 1')
+  await page.evaluate(() => { window.__deviceStream.emit('input', { type: 'clear', sequence: 1, connectionId: 'test' }) })
+  await page.waitForFunction(() => document.querySelector('.device-test-result')?.textContent === 'No dots raised')
+  await page.click('.side-link[href="/practice"]')
+  await page.waitForSelector('.practice-controls .primary-cta')
+  await page.click('.practice-controls .primary-cta')
+  await page.waitForFunction(() => document.querySelector('.practice-heading h2')?.textContent?.startsWith('Letter '))
+  await page.evaluate(() => { window.__deviceStream.emit('input', { type: 'dot', dot: 2, sequence: 2, connectionId: 'test' }) })
+  await page.waitForFunction(() => document.querySelector('.dot-button[aria-label="Dot 2"]')?.getAttribute('aria-pressed') === 'true')
+  await page.evaluate(() => { window.__deviceStream.emit('input', { type: 'clear', sequence: 3, connectionId: 'test' }) })
+  await page.waitForFunction(() => document.querySelector('.dot-button[aria-label="Dot 2"]')?.getAttribute('aria-pressed') === 'false')
+  await page.evaluate(() => { window.__deviceStream.emit('input', { type: 'confirm', sequence: 4, connectionId: 'test' }) })
+  await page.waitForFunction(() => document.querySelector('.feedback')?.textContent?.includes('Not yet.'))
+  await page.click('.side-link[href="/settings"]')
+  await page.waitForSelector('.usb-device-panel > button')
+  await page.click('.usb-device-panel > button')
+  await page.waitForFunction(() => document.querySelector('.usb-device-heading small')?.textContent === 'Not connected')
+  console.log('USB peripheral request, approval, cancellation, and device icon passed.')
   await page.click('#daily-goal', { clickCount: 3 })
   await page.keyboard.press('Backspace')
   await page.type('#daily-goal', '7')
@@ -183,6 +258,7 @@ try {
 
   await page.click('.side-bottom > button')
   await page.waitForFunction(() => location.pathname === '/')
+  await page.waitForFunction(async () => (await fetch('/api/auth/me')).status === 401)
   await page.goto(`${base}/settings`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => location.pathname === '/login')
   await page.type('#auth-email', email)

@@ -5,7 +5,8 @@ import App from './App.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './lib/auth.tsx'
 import { LanguageProvider } from './lib/i18n.tsx'
+import { DeviceProvider } from './lib/device-provider.tsx'
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><LanguageProvider><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></LanguageProvider></StrictMode>,
+  <StrictMode><LanguageProvider><BrowserRouter><AuthProvider><DeviceProvider><App /></DeviceProvider></AuthProvider></BrowserRouter></LanguageProvider></StrictMode>,
 )

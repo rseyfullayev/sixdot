@@ -6,6 +6,7 @@ import { generateJSON } from "./services/ai/index.js";
 import { getAuthUser, handleAuth } from "./auth.js";
 import { interpretVoiceCommand, resolveVoiceIntent, voiceIntent, type VoiceContext, type VoiceLesson } from "./voice-navigation.js";
 import { synthesizeSpeech, transcribeAudio, VoiceProviderError } from "./voice-provider.js";
+import { deviceBridge } from "./device-api.js";
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -34,7 +35,7 @@ function positiveId(raw: string): number {
   return value;
 }
 
-const sessionSchema = z.object({ lessonId: z.number().int().positive() });
+const sessionSchema = z.object({ lessonId: z.number().int().positive(), deviceClientId: z.uuid().optional() });
 const attemptSchema = z.object({ mask: z.number().int().min(0).max(63), hintUsed: z.boolean(), responseTimeMs: z.number().int().min(0).max(600_000) });
 const settingsSchema = z.object({ audioEnabled: z.boolean(), dailyGoal: z.number().int().min(1).max(30) });
 const languageSchema = z.enum(["en", "tr"]);
@@ -215,7 +216,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       send(res, 200, { ...lesson.rows[0], characters: characters.rows });
     } else if (path === "/api/sessions" && req.method === "POST") {
       const input = sessionSchema.parse(await readBody(req));
-      const device = await pool.query("SELECT device_id FROM device WHERE serial_number='VIRTUAL-001'");
+      const connectedDeviceId = deviceBridge.deviceIdFor(user.user_id, input.deviceClientId);
+      const device = connectedDeviceId ? { rows: [{ device_id: connectedDeviceId }] } : await pool.query("SELECT device_id FROM device WHERE serial_number='VIRTUAL-001'");
       if (!device.rows[0]) throw new HttpError(500, "Virtual device seed is missing.");
       const result = await pool.query(`INSERT INTO session (user_id,lesson_id,device_id) VALUES ($1,$2,$3)
         RETURNING session_id,started_at`, [user.user_id, input.lessonId, device.rows[0].device_id]);

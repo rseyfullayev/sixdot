@@ -1,9 +1,19 @@
 # Local API contract
 
-Routes use JSON except voice recording upload and MP3 output. Learning, progress, and settings routes require a signed-in learner and return HTTP 401 otherwise. Voice routes are also available to visitors on public pages; commands for protected pages send visitors to sign-in. Voice routes are limited to 60 requests per minute per IP. Authentication uses an `HttpOnly`, `SameSite=Lax` session cookie backed by PostgreSQL; the browser sends it automatically. Input validation errors return HTTP 400. Missing resources return 404; completed or already solved exercises return 409. Server errors return a generic HTTP 500 response. Model provider errors return 503 without exposing credentials or prompts.
+The USB device event endpoint uses a long-lived text/event-stream response. Device routes require a signed-in learner on localhost; state-changing routes also require a matching local Origin. A selected peripheral is opened only after an explicit approval request.
+
+Routes use JSON except voice recording upload, MP3 output, and the device event stream. Learning, progress, settings, and device routes require a signed-in learner and return HTTP 401 otherwise. Voice routes are also available to visitors on public pages; commands for protected pages send visitors to sign-in. Voice routes are limited to 60 requests per minute per IP. Authentication uses an `HttpOnly`, `SameSite=Lax` session cookie backed by PostgreSQL; the browser sends it automatically. Input validation errors return HTTP 400. Missing resources return 404; completed or already solved exercises return 409. Server errors return a generic HTTP 500 response. Model provider errors return 503 without exposing credentials or prompts.
 
 | Route | Request | Response |
 | --- | --- | --- |
+| GET /api/device/ports | None | Discovered USB serial ports with IDs and labels |
+| GET /api/device/status | None | Connection phase, pending approval, approved device |
+| POST /api/device/request | Discovered port ID | Waiting for approval; does not open the port |
+| POST /api/device/approve | Pending request UUID | Opens the port, waits for Nano HELLO, and registers the device |
+| POST /api/device/reject | Pending request UUID | Cancels without opening the port |
+| POST /api/device/disconnect | None | Closes the port |
+| GET /api/device/events?clientId=UUID | Authenticated EventSource | Status events and validated input events for the active tab |
+| POST /api/device/claim | Browser client UUID with an open event stream | Grants input to one active tab |
 | `GET /health` | None | `{ "status": "ok" }` (process only) |
 | `GET /api/health` | None | `{ "status": "ok", "database": "connected" }` |
 | `POST /api/auth/register` | `{ "name": string, "email": string, "password": string }` | New learner and session cookie; password minimum 10 characters |
@@ -25,3 +35,5 @@ Routes use JSON except voice recording upload and MP3 output. Learning, progress
 | `PUT /api/settings` | `{ "audioEnabled": boolean, "dailyGoal": 1..30 }` | Saved preferences |
 
 The current `next` endpoint returns the same exercise after an incorrect attempt so the learner can retry. A correct attempt moves to the next uncompleted character; finishing every character marks the session complete. The `braille_mask` bit positions 0 to 5 represent dots 1 to 6.
+
+Session creation may include an optional deviceClientId UUID. The server records the connected Nano's device ID only when that browser client holds the active input claim. Other sessions use the virtual device ID.

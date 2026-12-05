@@ -1,6 +1,6 @@
 # sixdots: learn Braille by touch
 
-sixdots is a local web application for practicing English uncontracted six-dot Braille. A learner chooses a lesson, enters dots on a virtual six-button device, hears the target letter, receives immediate feedback, and can request a personalized Muse Glimmer hint. Attempts and adaptive knowledge state are stored in PostgreSQL. The ESP32 protocol is still undefined, so no hardware connection is claimed.
+sixdots is a local web application for practicing English uncontracted six-dot Braille. A learner chooses a lesson, enters dots with virtual controls or an approved USB Nano, hears the target letter, receives immediate feedback, and can request a personalized Muse Glimmer hint. Attempts and adaptive knowledge state are stored in PostgreSQL. A classic Arduino Nano can provide USB input after explicit approval in Settings; the virtual input remains available.
 
 This project addresses **A1: Education & Learning** in the Student Hackathon 2026 technical brief. The current demo covers letters A through J in two lessons. It is a learning prototype, not a validated accessibility or educational outcome study.
 
@@ -11,6 +11,7 @@ This project addresses **A1: Education & Learning** in the Student Hackathon 202
 - [Pages and accounts](#pages-and-accounts)
 - [Language](#language)
 - [Voice guide](#voice-guide)
+- [USB Braille device](#usb-braille-device)
 - [Verify](#verify)
 - [Architecture](#architecture)
 - [Model Usage](#model-usage)
@@ -54,13 +55,19 @@ On another machine, create a database using its own PostgreSQL installation and 
 
 The public landing, login, and registration pages are `/`, `/login`, and `/register`. Registration creates a local learner account. After signing in, the separate learning layout provides `/dashboard`, `/walkthrough`, `/lessons`, `/lessons/:id`, `/practice`, `/progress`, and `/settings`. Opening a learning route while signed out redirects to login and returns to that route after sign-in. Logout ends the database-backed browser session. Lessons and attempts are saved to PostgreSQL; progress and preferences persist across sign-ins.
 
-Settings support spoken guidance and a daily correct-answer goal. The device section shows the working virtual six-button device and lets learners test and clear its dot inputs. Physical ESP32 pairing awaits its communication protocol.
+Settings support spoken guidance and a daily correct-answer goal. The device section shows the working virtual six-button device and lets learners test and clear its dot inputs. The USB panel discovers serial ports, asks for explicit peripheral approval, waits for a versioned Nano handshake, and shows the connected device with a microprocessor icon.
 
 ## Language
 
 Use the **TR / EN** switch in the public header or learning navigation to change the interface language. The choice is saved in this browser and remains after a reload. Navigation, lesson instructions, feedback, and screen reader labels change immediately; browser speech synthesis uses `tr-TR` or `en-US`. Muse Glimmer hints are requested in the selected language.
 
 The current curriculum still teaches **English uncontracted six-dot Braille, letters A–J** in both interface languages. Switching to Turkish does not change the Braille alphabet, lesson content, or stored progress.
+
+## USB Braille device
+
+Connect a classic Arduino Nano by USB to the Mac running the local Node API, then open Settings on that same Mac at localhost. Select a discovered USB port, request a connection, and approve the displayed peripheral. The server opens the port only after approval and waits for the Nano to identify itself. A connected Nano can toggle dots and, if wired, activate Confirm and Clear through the same lesson controls as the virtual device. Only one browser tab receives physical input. See [USB device design and firmware setup](docs/device-usb.md). Safari uses a normal server event stream; it does not need Web Serial.
+
+The supplied firmware sketch has disabled pin placeholders until the real button wiring is known. A discovered serial port or visible device icon does not mean the Nano firmware has passed the handshake. USB device control is local to the Mac; Bluetooth is outside this design.
 
 ## Voice guide
 
@@ -83,7 +90,7 @@ The UI supports mouse, touch, and keys 1 through 6 for the Braille cell; Enter c
 
 ## Architecture
 
-The [E-R diagram](docs/architecture/er_diagram.md) and [sequence diagram](docs/architecture/seq_diagram.md) are the architecture reference. PostgreSQL tables follow the E-R entities. The server validates HTTP input, records sessions/exercises/attempts, and updates a half-life recall estimate. The frontend uses React and shadcn/ui with Hallmark Bloom tokens. The [API contract](docs/api.md) lists routes and payloads. `web/src/lib/device.ts` defines the virtual device boundary; a future ESP32 adapter can replace it after its transport and packet formats are specified. See [architecture notes](docs/architecture/README.md).
+The [E-R diagram](docs/architecture/er_diagram.md) and [sequence diagram](docs/architecture/seq_diagram.md) are the architecture reference. PostgreSQL tables follow the E-R entities. The server validates HTTP input, records sessions/exercises/attempts, and updates a half-life recall estimate. The frontend uses React and shadcn/ui with Hallmark Bloom tokens. The [API contract](docs/api.md) lists routes and payloads. `web/src/lib/device.ts` provides virtual mask operations; the Node USB bridge validates Nano input and the lesson applies it. See [USB device design](docs/device-usb.md) and [architecture notes](docs/architecture/README.md).
 
 ## Model Usage
 
@@ -96,7 +103,7 @@ The adaptive exercise order uses a local half-life heuristic, not an AI model. N
 - Only A to J English six-dot letters are seeded; no contractions, numbers, or Turkish Braille alphabet lessons.
 - The heuristic is not validated against learner outcomes.
 - Browser speech voices vary by operating system.
-- The virtual device is functional. Physical ESP32/BLE behavior awaits protocol specifications and hardware.
+- The virtual device is functional. The USB bridge and approval UI are implemented; physical Nano input needs the real pin map, flashed firmware, and a hardware test. Bluetooth is not planned.
 - OpenRouter access needs a team-supplied key and available credits.
 
 The project is licensed under [MIT](LICENSE).
