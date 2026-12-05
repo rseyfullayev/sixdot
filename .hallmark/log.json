@@ -1,0 +1,26 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "bloom",
+  "axes": "tactile practice sheet",
+  "hero": "none",
+  "nav": "top bar",
+  "footer": "quiet text",
+  "imagery": "virtual six-dot cell",
+  "photos": [],
+  "entry": "CVI learning workspace",
+  "fingerprint": "bloom-braille-six-dot",
+  "sections": [
+   "learner",
+   "lessons",
+   "practice",
+   "coach"
+  ],
+  "signature": "interactive six-dot device",
+  "waived": [],
+  "prompt": "Build CVI using Hallmark Bloom",
+  "date": "2026-12-05",
+  "mode": "build"
+ }
+]

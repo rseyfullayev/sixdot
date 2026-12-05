@@ -4,6 +4,16 @@ sixdots is a local web application for practicing English uncontracted six-dot B
 
 This project addresses **A1: Education & Learning** in the Student Hackathon 2026 technical brief. The current demo covers letters A through J in two lessons. It is a learning prototype, not a validated accessibility or educational outcome study.
 
+## Table of contents
+
+- [Requirements](#requirements)
+- [Run locally](#run-locally)
+- [Pages and accounts](#pages-and-accounts)
+- [Verify](#verify)
+- [Architecture](#architecture)
+- [Model Usage](#model-usage)
+- [Demo limitations](#demo-limitations)
+
 ## Requirements
 
 - Node.js 22 or newer, npm, PostgreSQL 17 or compatible
