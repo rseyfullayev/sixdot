@@ -20,6 +20,13 @@ async function jsonResponse<T>(response: Response): Promise<T> {
   return data as T
 }
 
+function voiceErrorMessage(cause: unknown): string {
+  if (cause instanceof TypeError || cause instanceof Error && /^(Load failed|Failed to fetch|Network request failed)$/i.test(cause.message)) {
+    return 'Cannot reach the local API. Restart the server and try again.'
+  }
+  return cause instanceof Error ? cause.message : 'Voice service is unavailable.'
+}
+
 const supportedMime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
 
 export function VoiceGuide() {
@@ -36,6 +43,7 @@ export function VoiceGuide() {
   const [volume, setVolume] = useState(1)
   const [playing, setPlaying] = useState(false)
   const recorder = useRef<MediaRecorder | null>(null)
+  const requestingMic = useRef(false)
   const stream = useRef<MediaStream | null>(null)
   const timer = useRef<number | null>(null)
   const audio = useRef<HTMLAudioElement | null>(null)
@@ -120,7 +128,7 @@ export function VoiceGuide() {
       void speak(next, spokenLanguage, sourceRoute)
     } catch (cause) {
       setStatus('')
-      setError(cause instanceof Error ? cause.message : 'Voice service is unavailable.')
+      setError(voiceErrorMessage(cause))
     } finally { setBusy(false) }
   }
 
@@ -142,19 +150,21 @@ export function VoiceGuide() {
       await interpret(data.transcript, true)
     } catch (cause) {
       setStatus('')
-      setError(cause instanceof Error ? cause.message : 'Voice service is unavailable.')
+      setError(voiceErrorMessage(cause))
       setBusy(false)
     } finally { request.current = null }
   }
 
   async function startRecording() {
-    if (busy || recording) return
+    if (busy || recording || requestingMic.current) return
+    requestingMic.current = true
     setError('')
     setResult(null)
     setTranscript('')
     stopPlayback()
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError(t('Microphone recording requires localhost or HTTPS and a supported browser.'))
+      requestingMic.current = false
       return
     }
     let captured: MediaStream | null = null
@@ -186,10 +196,21 @@ export function VoiceGuide() {
       captured?.getTracks().forEach(track => track.stop())
       stream.current = null
       setError(t('Microphone access was denied or unavailable.'))
-    }
+    } finally { requestingMic.current = false }
   }
 
   function stopRecording() { if (recorder.current?.state === 'recording') recorder.current.stop() }
+
+  useEffect(() => {
+    function onShortcut(event: KeyboardEvent) {
+      if (event.code !== 'KeyM' || !event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.repeat) return
+      event.preventDefault()
+      if (recording) stopRecording()
+      else if (!busy) void startRecording()
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  })
 
   useEffect(() => () => {
     request.current?.abort()
@@ -203,9 +224,9 @@ export function VoiceGuide() {
 
   return <section className="voice-guide" aria-label={t('Voice guide')}>
     <div className="voice-guide-heading"><Mic size={19} aria-hidden="true" /><strong>{t('Voice guide')}</strong></div>
-    <p>{t('Press the microphone button, say where you want to go, then stop recording. You can also type a command.')}</p>
+    <p>{t('Press the microphone button, say where you want to go, then stop recording. You can also type a command.')} {t('Keyboard shortcut: Ctrl+Shift+M starts or stops recording.')}</p>
     <div className="voice-guide-controls">
-      <button type="button" className={`voice-mic-button ${recording ? 'is-recording' : ''}`} disabled={busy} onClick={() => recording ? stopRecording() : void startRecording()} aria-label={recording ? t('Stop recording') : t('Start microphone recording')} aria-pressed={recording}>
+      <button type="button" className={`voice-mic-button ${recording ? 'is-recording' : ''}`} disabled={busy} onClick={() => recording ? stopRecording() : void startRecording()} aria-label={recording ? t('Stop recording') : t('Start microphone recording')} aria-keyshortcuts="Control+Shift+M" aria-pressed={recording}>
         {recording ? <Square size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
         {t(recording ? 'Stop recording' : 'Start microphone recording')}
       </button>

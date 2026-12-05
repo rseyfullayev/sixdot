@@ -12,10 +12,11 @@ Let a signed-in learner speak or type a short Turkish or English command and rea
 
 ## Expected behavior
 
-1. The microphone button starts a recording, shows a recording indicator, and stops when pressed again or after 15 seconds. The server accepts supported audio formats up to 2 MB and discards the recording after transcription.
+1. Ctrl+Shift+M or the microphone button starts a recording, shows a recording indicator, and stops when activated again or after 15 seconds. The button also works with Tab and Enter or Space. The server accepts supported audio formats up to 2 MB and discards the recording after transcription.
 2. The resulting transcript is visible and editable. A typed command uses the same interpretation path.
 3. Muse Glimmer returns a structured intent. Domain rules validate a fixed destination and derive the route and localized reply; the model cannot supply an arbitrary URL or click selector. Unsupported or ambiguous commands receive a clarification reply.
 4. Navigation changes the React route. MAI Voice speaks the visible reply; browser speech synthesis is the fallback. Controls replay, pause, stop, and set volume. Voice input never submits answers, changes preferences, or logs out.
+5. When the local API cannot be reached, the guide explains that the server must be restarted instead of displaying the browser's raw “Load failed” message.
 
 ## Observed results
 
@@ -23,6 +24,7 @@ Let a signed-in learner speak or type a short Turkish or English command and rea
 - The Chromium UI smoke test exercised the microphone button's `type="button"`, typed-command submission, allowed `/lessons` navigation, visible reply, and mobile layouts.
 - A live provider check synthesized “Dersleri aç” with MAI Voice, transcribed the MP3 as “dersleri aç.” with MAI Transcribe, and Muse Glimmer selected `navigate` to `/lessons` with the Turkish reply “Dersler açılıyor.” This used synthetic speech, not a learner microphone.
 - The same live provider sequence routed “Show my progress” to `/progress` in English. `npm run test:voice` passed through a Chromium microphone adapter using synthetic Turkish audio, the real local API, and the three configured models; it verified visible reply and navigation to `/lessons`.
+- A Chromium regression test first reproduced the missing Ctrl+Shift+M shortcut, then passed after the keyboard handler was added. A second regression test captured the raw “Load failed” error from a simulated local API outage, then passed with the actionable message. The reported outage also reproduced with both local HTTP ports closed; after restarting the API and web servers, `/health`, `/api/health`, and the web page responded successfully.
 
 ## Limitations
 

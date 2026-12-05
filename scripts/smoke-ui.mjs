@@ -36,8 +36,33 @@ try {
 
   assert.equal(await page.$eval('.voice-mic-button', button => button.getAttribute('type')), 'button')
   await page.evaluate(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => ({ getTracks: () => [{ stop() {} }] }) })
+    class ShortcutRecorder {
+      static isTypeSupported() { return false }
+      mimeType = 'audio/webm'
+      state = 'inactive'
+      onstop = null
+      start() { this.state = 'recording' }
+      stop() { this.state = 'inactive'; this.onstop?.() }
+    }
+    Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: ShortcutRecorder })
+  })
+  const pressMicShortcut = async () => {
+    await page.keyboard.down('Control')
+    await page.keyboard.down('Shift')
+    await page.keyboard.press('KeyM')
+    await page.keyboard.up('Shift')
+    await page.keyboard.up('Control')
+  }
+  await pressMicShortcut()
+  await page.waitForSelector('.voice-mic-button.is-recording')
+  await pressMicShortcut()
+  await page.waitForFunction(() => !document.querySelector('.voice-mic-button.is-recording'))
+  console.log('Keyboard microphone shortcut passed.')
+  await page.evaluate(() => {
     const originalFetch = window.fetch.bind(window)
     window.fetch = (input, init) => {
+      if (String(input) === '/api/voice/interpret' && window.__simulateVoiceFailure) return Promise.reject(new TypeError('Load failed'))
       if (String(input) === '/api/voice/interpret') return Promise.resolve(new Response(JSON.stringify({
         transcript: 'Open lessons', intent: 'navigate', destination: 'lessons', route: '/lessons', reply: 'Opening lessons.',
       }), { status: 200, headers: { 'content-type': 'application/json' } }))
@@ -46,6 +71,11 @@ try {
     }
   })
   await page.type('#voice-transcript', 'Open lessons')
+  await page.evaluate(() => { window.__simulateVoiceFailure = true })
+  await page.click('.voice-guide-input button[type="submit"]')
+  await page.waitForSelector('.voice-error')
+  assert.equal(await page.$eval('.voice-error', element => element.textContent), 'Cannot reach the local API. Restart the server and try again.')
+  await page.evaluate(() => { window.__simulateVoiceFailure = false })
   await page.click('.voice-guide-input button[type="submit"]')
   await page.waitForFunction(() => location.pathname === '/lessons' && document.querySelector('.voice-reply')?.textContent?.includes('Opening lessons.'))
   console.log('Typed voice-guide command and allowed navigation passed.')
@@ -123,6 +153,7 @@ try {
   await page.type('#auth-password', password)
   await page.click('.auth-card button[type="submit"]')
   await page.waitForFunction(() => location.pathname === '/settings')
+  await page.waitForSelector('.side-link[href="/dashboard"]')
   await page.click('.side-link[href="/dashboard"]')
   await page.waitForFunction(() => location.pathname === '/dashboard')
   await page.waitForFunction(() => document.querySelector('.daily-panel')?.textContent?.includes('of 7 correct'))
