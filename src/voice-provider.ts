@@ -2,6 +2,7 @@ import { readConfig } from "./services/ai/config.js";
 import type { VoiceLanguage } from "./voice-navigation.js";
 
 const sttModel = "microsoft/mai-transcribe-2.5";
+const browserSttModel = "openai/whisper-large-v3-turbo";
 const ttsModel = "microsoft/mai-voice-2.1-flash";
 const voice = {
   tr: "tr-TR-Elif:MAI-Voice-2.1-Flash",
@@ -28,7 +29,8 @@ async function callAudio(path: string, body: unknown): Promise<Response> {
 
 export async function transcribeAudio(audio: Buffer, format: string, language: VoiceLanguage): Promise<string> {
   const response = await callAudio("/audio/transcriptions", {
-    model: sttModel, input_audio: { data: audio.toString("base64"), format }, language,
+    model: format === "webm" || format === "ogg" ? browserSttModel : sttModel,
+    input_audio: { data: audio.toString("base64"), format }, language,
   });
   let value: unknown;
   try { value = await response.json(); } catch { throw new VoiceProviderError("Voice service returned an invalid transcript."); }

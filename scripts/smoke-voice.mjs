@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import puppeteer from 'puppeteer'
 import { synthesizeSpeech } from '../dist/src/voice-provider.js'
 
 // Run after npm test with the local API and Vite server running and .env loaded.
 // Synthetic speech exercises browser recording/upload, STT, Muse, navigation, and TTS.
 const sample = await synthesizeSpeech('Dersleri aç', 'tr')
-const sampleBase64 = sample.toString('base64')
+const conversion = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-c:a', 'libopus', '-f', 'webm', 'pipe:1'], { input: sample, maxBuffer: 2_000_000 })
+if (conversion.error || conversion.status !== 0 || !conversion.stdout.length) {
+  throw new Error('ffmpeg is required for the WebM voice smoke test.')
+}
+const sampleBase64 = conversion.stdout.toString('base64')
 const browser = await puppeteer.launch({ headless: true })
 try {
   const page = await browser.newPage()
@@ -24,14 +29,14 @@ try {
     })
     class SyntheticRecorder {
       static isTypeSupported() { return false }
-      mimeType = 'audio/mpeg'
+      mimeType = 'audio/webm'
       state = 'inactive'
       ondataavailable = null
       onstop = null
       start() { this.state = 'recording' }
       stop() {
         this.state = 'inactive'
-        this.ondataavailable?.({ data: new Blob([bytes], { type: 'audio/mpeg' }) })
+        this.ondataavailable?.({ data: new Blob([bytes], { type: 'audio/webm' }) })
         this.onstop?.()
       }
     }
@@ -43,7 +48,7 @@ try {
   await page.waitForFunction(() => location.pathname === '/lessons' && document.querySelector('.voice-reply')?.textContent?.includes('Dersler açılıyor.'))
   const transcript = await page.$eval('#voice-transcript', input => input.value)
   assert.match(transcript.toLocaleLowerCase('tr'), /dersleri aç/)
-  console.log('Voice pipeline passed: synthetic Turkish recording → STT → Muse Glimmer → /lessons → visible reply.')
+  console.log('Voice pipeline passed: synthetic Turkish WebM recording → STT → Muse Glimmer → /lessons → visible reply.')
 } finally {
   await browser.close()
 }

@@ -19,17 +19,29 @@ test("voice navigation resolves only fixed destinations and local replies", () =
   assert.equal(voiceIntent.safeParse({ intent: "navigate", destination: "https://example.com" }).success, false);
 });
 
-test("STT sends base64 recording and language to the selected OpenRouter model", async () => {
+test("STT sends browser WebM to Whisper with the selected language", async () => {
+  let chosenModel = "";
   const fetch = mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
     const request = JSON.parse(String(init.body)) as { model: string; input_audio: { data: string; format: string }; language: string };
-    assert.equal(request.model, "microsoft/mai-transcribe-2.5");
+    chosenModel = request.model;
     assert.equal(request.input_audio.data, Buffer.from("recording").toString("base64"));
     assert.equal(request.input_audio.format, "webm");
     assert.equal(request.language, "tr");
     return new Response(JSON.stringify({ text: "  Dersleri aç.  " }), { headers: { "content-type": "application/json" } });
   });
   assert.equal(await transcribeAudio(Buffer.from("recording"), "webm", "tr"), "Dersleri aç.");
+  assert.equal(chosenModel, "openai/whisper-large-v3-turbo");
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("STT keeps MAI Transcribe for M4A audio", async () => {
+  mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    const request = JSON.parse(String(init.body)) as { model: string; input_audio: { format: string } };
+    assert.equal(request.model, "microsoft/mai-transcribe-2.5");
+    assert.equal(request.input_audio.format, "m4a");
+    return new Response(JSON.stringify({ text: "Dersleri aç." }), { headers: { "content-type": "application/json" } });
+  });
+  assert.equal(await transcribeAudio(Buffer.from("recording"), "m4a", "tr"), "Dersleri aç.");
 });
 
 test("TTS requests an approved Turkish voice and accepts audio bytes", async () => {

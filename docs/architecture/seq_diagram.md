@@ -9,7 +9,7 @@ sequenceDiagram
     participant API as Local Node API
     participant DB as Local PostgreSQL
     participant Muse as Muse Glimmer via OpenRouter
-    participant STT as MAI Transcribe via OpenRouter
+    participant STT as Whisper or MAI Transcribe via OpenRouter
     participant TTS as MAI Voice via OpenRouter
 
     Learner->>UI: Register or log in

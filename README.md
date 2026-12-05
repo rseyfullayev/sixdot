@@ -66,7 +66,7 @@ The current curriculum still teaches **English uncontracted six-dot Braille, let
 
 On any signed-in page, press **Ctrl+Shift+M** to start recording, say a short command, then press **Ctrl+Shift+M** again to stop. You can also Tab to the **Start microphone recording** button and press Enter or Space. The transcript is editable; you can type a command and press **Follow command**. Try “Open lessons,” “Show my progress,” or “Dersleri aç.” The guide navigates only to dashboard, walkthrough, lessons, practice, progress, and settings. It can also explain those areas or repeat the current page guidance. Replies are visible as text and have replay, pause, stop, and volume controls.
 
-Audio is recorded in the browser and sent to the local Node API. OpenRouter MAI Transcribe 2.5 makes the transcript, Muse Glimmer selects a validated intent, and MAI Voice 2.1 Flash speaks the server-derived reply. The API key stays on the server. Raw recordings and transcripts are not stored in PostgreSQL or application logs. If model speech fails, browser speech synthesis reads the visible reply. If transcription is unavailable, typed commands remain possible. Microphone access works on `localhost`; the plain HTTP LAN address above requires HTTPS for microphone permission on other devices. [Voice model research](docs/research/voice_models.md) explains the model selection.
+Audio is recorded in the browser and sent to the local Node API. OpenRouter Whisper Large V3 Turbo transcribes WebM/Opus and Ogg recordings; MAI Transcribe 2.5 handles M4A and other supported formats. Muse Glimmer selects a validated intent, and MAI Voice 2.1 Flash speaks the server-derived reply. The API key stays on the server. Raw recordings and transcripts are not stored in PostgreSQL or application logs. If model speech fails, browser speech synthesis reads the visible reply. If transcription is unavailable, typed commands remain possible. Microphone access works on `localhost`; the plain HTTP LAN address above requires HTTPS for microphone permission on other devices. [Voice model research](docs/research/voice_models.md) explains the model selection.
 
 ## Verify
 
@@ -76,7 +76,7 @@ npm test
 npm run lint
 npm run web:build
 npm run test:ui # with the API, web server, and PostgreSQL running
-npm run test:voice # optional live OpenRouter check with .env and local servers running
+npm run test:voice # optional live WebM check; needs .env, ffmpeg, and local servers
 ```
 
 The UI supports mouse, touch, and keys 1 through 6 for the Braille cell; Enter checks the pattern. Lesson speech uses browser speech synthesis, can be muted, and has visible text equivalents. The learner can repeat a prompt. The lesson flow remains usable when Muse credentials or internet access are unavailable, although AI hints then report an error.
