@@ -18,6 +18,12 @@ try {
   await page.waitForFunction(() => document.documentElement.lang === 'tr' && document.querySelector('.auth-copy h1')?.textContent === 'Tekrar hoş geldin.')
   await page.click('.public-header .language-switch button[lang="en"]')
   await page.waitForFunction(() => document.documentElement.lang === 'en')
+  await page.setViewport({ width: 320, height: 700, deviceScaleFactor: 1 })
+  await page.click('.public-header .language-switch button[lang="tr"]')
+  const publicOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(publicOverflow <= 1, `Public navigation overflows narrow viewport by ${publicOverflow}px`)
+  await page.click('.public-header .language-switch button[lang="en"]')
+  await page.setViewport({ width: 800, height: 600, deviceScaleFactor: 1 })
   console.log('Public language switch and persistence passed.')
   await page.goto(`${base}/register`, { waitUntil: 'domcontentloaded' })
   await page.type('#auth-name', 'Route Demo Learner')
@@ -28,8 +34,22 @@ try {
   await page.waitForSelector('.daily-panel')
   console.log('Registration and dashboard passed.')
 
-  await page.click('.side-link[href="/lessons"]')
-  await page.waitForFunction(() => location.pathname === '/lessons')
+  assert.equal(await page.$eval('.voice-mic-button', button => button.getAttribute('type')), 'button')
+  await page.evaluate(() => {
+    const originalFetch = window.fetch.bind(window)
+    window.fetch = (input, init) => {
+      if (String(input) === '/api/voice/interpret') return Promise.resolve(new Response(JSON.stringify({
+        transcript: 'Open lessons', intent: 'navigate', destination: 'lessons', route: '/lessons', reply: 'Opening lessons.',
+      }), { status: 200, headers: { 'content-type': 'application/json' } }))
+      if (String(input) === '/api/voice/speak') return Promise.resolve(new Response(JSON.stringify({ error: 'Voice unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } }))
+      return originalFetch(input, init)
+    }
+  })
+  await page.type('#voice-transcript', 'Open lessons')
+  await page.click('.voice-guide-input button[type="submit"]')
+  await page.waitForFunction(() => location.pathname === '/lessons' && document.querySelector('.voice-reply')?.textContent?.includes('Opening lessons.'))
+  console.log('Typed voice-guide command and allowed navigation passed.')
+
   await page.waitForSelector('.path-link')
   await page.click('.path-link')
   await page.waitForFunction(() => location.pathname === '/lessons/1')
@@ -88,7 +108,7 @@ try {
   await page.click('.side-link[href="/practice"]')
   await page.waitForFunction(() => location.pathname === '/practice' && document.querySelector('.page-intro h1')?.textContent === 'Bir desen çalış.')
   await page.click('.practice-controls .primary-cta')
-  await page.waitForFunction(() document.querySelector('.practice-heading h2')?.textContent?.includes('harfi'))
+  await page.waitForFunction(() => document.querySelector('.practice-heading h2')?.textContent?.includes('harfi'))
   await page.click('.practice-controls .primary-cta')
   await page.waitForFunction(() => document.querySelector('.feedback')?.textContent?.includes('Henüz değil.'))
   await page.click('.side-bottom .language-switch button[lang="en"]')
@@ -107,6 +127,7 @@ try {
   await page.waitForFunction(() => location.pathname === '/dashboard')
   await page.waitForFunction(() => document.querySelector('.daily-panel')?.textContent?.includes('of 7 correct'))
   await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 })
+  await page.click('.side-bottom .language-switch button[lang="tr"]')
   for (const [route, selector] of [
     ['/dashboard', '.dashboard-grid'], ['/lessons', '.path-list'], ['/lessons/1', '.character-strip'],
     ['/practice', '.practice'], ['/progress', '.stats-row'], ['/settings', '.settings-layout'],
@@ -123,6 +144,7 @@ try {
   await page.waitForSelector('.side-nav nav')
   const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   assert.ok(narrowOverflow <= 1, `Dashboard overflows narrow viewport by ${narrowOverflow}px`)
+  assert.equal(await page.$eval('.side-bottom .language-switch button[lang="tr"]', button => button.getAttribute('aria-pressed')), 'true')
   if (process.env.CAPTURE_UI === '1') await page.screenshot({ path: '.hallmark/shots/auth-dashboard-320.png', fullPage: true })
   if (process.env.CAPTURE_UI === '1') {
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 })

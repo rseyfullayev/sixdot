@@ -4,6 +4,8 @@ import { pool } from "./db.js";
 import { nextHalfLife, predictedRecall, type Knowledge } from "./learning.js";
 import { generateJSON } from "./services/ai/index.js";
 import { getAuthUser, handleAuth } from "./auth.js";
+import { interpretVoiceCommand, resolveVoiceIntent, voiceIntent } from "./voice-navigation.js";
+import { synthesizeSpeech, transcribeAudio, VoiceProviderError } from "./voice-provider.js";
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -35,6 +37,22 @@ function positiveId(raw: string): number {
 const sessionSchema = z.object({ lessonId: z.number().int().positive() });
 const attemptSchema = z.object({ mask: z.number().int().min(0).max(63), hintUsed: z.boolean(), responseTimeMs: z.number().int().min(0).max(600_000) });
 const settingsSchema = z.object({ audioEnabled: z.boolean(), dailyGoal: z.number().int().min(1).max(30) });
+const languageSchema = z.enum(["en", "tr"]);
+const voiceCommandSchema = z.object({ transcript: z.string().trim().min(1).max(500), language: languageSchema, currentRoute: z.string().max(100).regex(/^\/(?:dashboard|walkthrough|lessons(?:\/\d+)?|practice|progress|settings)$/) });
+const voiceSpeechSchema = z.object({ ...voiceIntent.shape, language: languageSchema, currentRoute: voiceCommandSchema.shape.currentRoute });
+const audioFormats: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav", "audio/mpeg": "mp3" };
+
+async function readAudio(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 2_000_000) throw new HttpError(413, "Recording is too large. Try a shorter command.");
+    chunks.push(chunk);
+  }
+  if (size < 100) throw new HttpError(400, "Recording is empty or too short.");
+  return Buffer.concat(chunks);
+}
 
 async function nextExercise(sessionId: number, userId: number) {
   const db = await pool.connect();
@@ -142,7 +160,24 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     }
     const user = await getAuthUser(req);
     if (!user) { send(res, 401, { error: "Sign in required." }); return true; }
-    if (path === "/api/lessons" && req.method === "GET") {
+    if (path === "/api/voice/transcribe" && req.method === "POST") {
+      const mime = (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+      const format = audioFormats[mime];
+      if (!format) throw new HttpError(415, "Unsupported recording format.");
+      const language = languageSchema.parse(req.headers["x-voice-language"]);
+      const transcript = await transcribeAudio(await readAudio(req), format, language);
+      if (!transcript) throw new HttpError(422, "No speech was detected. Please try again.");
+      send(res, 200, { transcript });
+    } else if (path === "/api/voice/interpret" && req.method === "POST") {
+      const input = voiceCommandSchema.parse(await readBody(req));
+      send(res, 200, { transcript: input.transcript, ...(await interpretVoiceCommand(input.transcript, input.language, input.currentRoute)) });
+    } else if (path === "/api/voice/speak" && req.method === "POST") {
+      const input = voiceSpeechSchema.parse(await readBody(req));
+      const result = resolveVoiceIntent(input, input.language, input.currentRoute);
+      const audio = await synthesizeSpeech(result.reply, input.language);
+      res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store" });
+      res.end(audio);
+    } else if (path === "/api/lessons" && req.method === "GET") {
       const result = await pool.query(`SELECT l.*,count(DISTINCT lc.character_id)::int AS character_count,
         EXISTS(SELECT 1 FROM session s WHERE s.lesson_id=l.lesson_id AND s.user_id=$1 AND s.completed_at IS NOT NULL) AS completed
         FROM lesson l LEFT JOIN lesson_character lc ON lc.lesson_id=l.lesson_id
@@ -195,6 +230,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
   } catch (error) {
     if (error instanceof z.ZodError) send(res, 400, { error: "Invalid input.", details: error.flatten() });
     else if (error instanceof HttpError) send(res, error.status, { error: error.message });
+    else if (error instanceof VoiceProviderError) send(res, 503, { error: error.message });
     else if (error instanceof Error && error.name === "AIError") send(res, 503, { error: error.message });
     else { console.error(error); send(res, 500, { error: "Internal server error." }); }
   }

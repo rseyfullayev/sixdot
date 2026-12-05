@@ -9,11 +9,32 @@ sequenceDiagram
     participant API as Local Node API
     participant DB as Local PostgreSQL
     participant Muse as Muse Glimmer via OpenRouter
+    participant STT as MAI Transcribe via OpenRouter
+    participant TTS as MAI Voice via OpenRouter
 
     Learner->>UI: Register or log in
     UI->>API: POST /api/auth/register or /login
     API->>DB: Store or verify credential and create session
     API-->>UI: Learner and HttpOnly session cookie
+
+    opt Learner uses the voice guide
+        Learner->>UI: Press microphone button and speak, then stop
+        UI->>API: POST /api/voice/transcribe (short audio)
+        API->>STT: Transcribe in selected interface language
+        STT-->>API: Transcript
+        API-->>UI: Editable transcript
+        UI->>API: POST /api/voice/interpret (transcript and current route)
+        API->>Muse: Classify fixed navigation or explanation intent
+        Muse-->>API: Structured intent and destination
+        API->>API: Validate destination and derive local route and reply
+        API-->>UI: Allowed route and visible reply
+        UI->>UI: Navigate to the allowed page when requested
+        UI->>API: POST /api/voice/speak (validated intent)
+        API->>TTS: Synthesize the server-derived reply
+        TTS-->>API: MP3 audio
+        API-->>UI: MP3 audio (browser voice fallback on failure)
+        UI-->>Learner: Show reply and play controllable speech
+    end
 
     Learner->>UI: Open a lesson or practice path
     UI->>API: GET /api/lessons/:id and POST /api/sessions

@@ -91,7 +91,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   })
 
   return <section className="practice" aria-labelledby="practice-title">
-    <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {letter}', { letter: exercise.sequence_number }) : t('Ready when you are')}</span></div>
+    <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {number}', { number: exercise.sequence_number }) : t('Ready when you are')}</span></div>
     <div className="work-grid"><div className="ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
       {complete ? <div className="state-panel"><Check size={40} aria-hidden="true" /><h3>{t('You finished this lesson.')}</h3><p>{t('Your attempts and progress have been saved.')}</p><Button onClick={() => { setComplete(false); setSessionId(null) }}>{t('Practice again')}</Button></div>
         : <div className="device-stage"><div className="letter-display" aria-hidden="true">{exercise?.letter ?? '⠿'}</div><p className="prompt-text">{exercise ? t('Make the letter {letter} by raising its dots.', { letter: exercise.letter }) : t('Start the lesson to use the six-dot device.')}</p>

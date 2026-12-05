@@ -1,8 +1,9 @@
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChartNoAxesColumn, Compass, House, LogOut, Settings2, Sparkles } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, Compass, House, LogOut, Map, Settings2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
+import { VoiceGuide } from '@/components/VoiceGuide'
 
 function LanguageSwitch() {
   const { language, setLanguage } = useLanguage()
@@ -23,6 +24,7 @@ export function PublicLayout() {
 
 const navigation = [
   { path: '/dashboard', label: 'Dashboard', icon: House },
+  { path: '/walkthrough', label: 'Walkthrough', icon: Map },
   { path: '/lessons', label: 'Lessons', icon: BookOpen },
   { path: '/practice', label: 'Practice', icon: Sparkles },
   { path: '/progress', label: 'Progress', icon: ChartNoAxesColumn },
@@ -39,6 +41,6 @@ export function ProtectedLayout() {
   async function signOut() { navigate('/', { replace: true }); await logout() }
   return <div className="learning-shell">
     <aside className="side-nav"><div className="side-brand"><Brand /><p>{t('Learning space')}</p></div><nav aria-label={t('Learning navigation')}>{navigation.map(item => <NavLink key={item.path} to={item.path} className={({ isActive }) => `side-link ${isActive ? 'is-active' : ''}`}><item.icon size={19} aria-hidden="true" />{t(item.label)}</NavLink>)}</nav><div className="side-bottom"><LanguageSwitch /><span className="side-user">{user.name}</span><Button variant="ghost" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> {t('Log out')}</Button></div></aside>
-    <div className="learning-main"><header className="learning-top"><Link to="/dashboard" className="mobile-brand">sixdots</Link><span><Compass size={17} aria-hidden="true" /> {t('English six-dot Braille')}</span><span className="top-user">{user.name}</span></header><main className="page-content"><Outlet /></main></div>
+    <div className="learning-main"><header className="learning-top"><Link to="/dashboard" className="mobile-brand">sixdots</Link><span><Compass size={17} aria-hidden="true" /> {t('English six-dot Braille')}</span><span className="top-user">{user.name}</span></header><VoiceGuide /><main className="page-content"><Outlet /></main></div>
   </div>
 }

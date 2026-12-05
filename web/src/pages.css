@@ -75,6 +75,33 @@
 .mobile-brand { display: none; }
 .page-content { max-width: 1280px; margin: 0 auto; padding: 48px clamp(24px, 4vw, 72px) 80px; }
 .route-page { min-width: 0; }
+.voice-guide { max-width: 1136px; margin: 0 auto; padding: 24px clamp(24px, 4vw, 72px); border-bottom: 1px solid var(--color-rule); }
+.voice-guide-heading { display: flex; align-items: center; gap: 8px; color: var(--color-accent); }
+.voice-guide > p { color: var(--color-muted); font-size: 14px; margin: 8px 0 16px; }
+.voice-guide-controls, .voice-guide-input, .voice-playback { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.voice-mic-button, .voice-guide-input button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: var(--color-accent); color: var(--color-accent-ink); cursor: pointer; }
+.voice-mic-button.is-recording { background: var(--color-error); }
+.voice-mic-button:disabled, .voice-guide-input button:disabled { opacity: .5; cursor: not-allowed; }
+.voice-recording-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--color-error); font-size: 14px; }
+.voice-guide form { margin-top: 16px; }
+.voice-guide form label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.voice-guide-input input { flex: 1 1 260px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-rule); border-radius: var(--radius-inner); background: var(--color-sheet); }
+.voice-guide .voice-status, .voice-guide .voice-error { margin: 12px 0 0; }
+.voice-guide .voice-error { color: var(--color-error); }
+.voice-reply { margin-top: 16px; padding: 16px; border-radius: var(--radius-inner); background: var(--color-sheet); }
+.voice-reply p { margin: 6px 0 12px; }
+.voice-playback button { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: transparent; cursor: pointer; }
+.voice-playback label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.voice-playback input { width: 120px; accent-color: var(--color-accent); }
+.walkthrough-page { max-width: 900px; }
+.walkthrough-toc { padding: 24px 28px; margin-bottom: 32px; border-radius: var(--radius-card); background: var(--color-paper-2); }
+.walkthrough-toc strong { display: block; margin-bottom: 12px; }
+.walkthrough-toc ol { display: flex; flex-wrap: wrap; gap: 8px 24px; padding-left: 20px; margin: 0; }
+.walkthrough-toc a { color: var(--color-accent); min-height: 44px; display: inline-flex; align-items: center; }
+.walkthrough-steps section { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 24px; padding: 28px 0; border-top: 1px solid var(--color-rule); scroll-margin-top: 24px; }
+.walkthrough-number { color: var(--color-accent); font: 400 36px/1 var(--font-display); }
+.walkthrough-steps h2 { font-size: 25px; margin: 0 0 8px; }
+.walkthrough-steps p { color: var(--color-muted); margin: 0 0 12px; max-width: 65ch; }
 .page-intro { max-width: 760px; margin-bottom: 40px; }
 .page-intro h1 { font: 600 clamp(38px, 4vw, 58px)/1.09 var(--font-display); letter-spacing: -.04em; margin: 0 0 12px; overflow-wrap: break-word; text-wrap: balance; }
 .page-intro p { color: var(--color-muted); font-size: 17px; max-width: 60ch; margin: 0; }

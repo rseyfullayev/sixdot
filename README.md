@@ -9,6 +9,8 @@ This project addresses **A1: Education & Learning** in the Student Hackathon 202
 - [Requirements](#requirements)
 - [Run locally](#run-locally)
 - [Pages and accounts](#pages-and-accounts)
+- [Language](#language)
+- [Voice guide](#voice-guide)
 - [Verify](#verify)
 - [Architecture](#architecture)
 - [Model Usage](#model-usage)
@@ -18,7 +20,7 @@ This project addresses **A1: Education & Learning** in the Student Hackathon 202
 
 - Node.js 22 or newer, npm, PostgreSQL 17 or compatible
 - A local PostgreSQL database and `DATABASE_URL` in `.env`
-- An OpenRouter API key in `.env` for Muse Glimmer hints; core lessons work without it
+- An OpenRouter API key in `.env` for Muse Glimmer hints and the voice guide; core lessons work without it
 
 ## Run locally
 
@@ -50,9 +52,21 @@ On another machine, create a database using its own PostgreSQL installation and 
 
 ## Pages and accounts
 
-The public landing, login, and registration pages are `/`, `/login`, and `/register`. Registration creates a local learner account. After signing in, the separate learning layout provides `/dashboard`, `/lessons`, `/lessons/:id`, `/practice`, `/progress`, and `/settings`. Opening a learning route while signed out redirects to login and returns to that route after sign-in. Logout ends the database-backed browser session. Lessons and attempts are saved to PostgreSQL; progress and preferences persist across sign-ins.
+The public landing, login, and registration pages are `/`, `/login`, and `/register`. Registration creates a local learner account. After signing in, the separate learning layout provides `/dashboard`, `/walkthrough`, `/lessons`, `/lessons/:id`, `/practice`, `/progress`, and `/settings`. Opening a learning route while signed out redirects to login and returns to that route after sign-in. Logout ends the database-backed browser session. Lessons and attempts are saved to PostgreSQL; progress and preferences persist across sign-ins.
 
 Settings support spoken guidance and a daily correct-answer goal. The device section shows the working virtual six-button device and lets learners test and clear its dot inputs. Physical ESP32 pairing awaits its communication protocol.
+
+## Language
+
+Use the **TR / EN** switch in the public header or learning navigation to change the interface language. The choice is saved in this browser and remains after a reload. Navigation, lesson instructions, feedback, and screen reader labels change immediately; browser speech synthesis uses `tr-TR` or `en-US`. Muse Glimmer hints are requested in the selected language.
+
+The current curriculum still teaches **English uncontracted six-dot Braille, letters A–J** in both interface languages. Switching to Turkish does not change the Braille alphabet, lesson content, or stored progress.
+
+## Voice guide
+
+On any signed-in page, use the **Start microphone recording** button, say a short command, then press **Stop recording**. The button uses `type="button"` and works by keyboard. The transcript is editable; you can also type a command and press **Follow command**. Try “Open lessons,” “Show my progress,” or “Dersleri aç.” The guide navigates only to dashboard, walkthrough, lessons, practice, progress, and settings. It can also explain those areas or repeat the current page guidance. Replies are visible as text and have replay, pause, stop, and volume controls.
+
+Audio is recorded in the browser and sent to the local Node API. OpenRouter MAI Transcribe 2.5 makes the transcript, Muse Glimmer selects a validated intent, and MAI Voice 2.1 Flash speaks the server-derived reply. The API key stays on the server. Raw recordings and transcripts are not stored in PostgreSQL or application logs. If model speech fails, browser speech synthesis reads the visible reply. If transcription is unavailable, typed commands remain possible. Microphone access works on `localhost`; the plain HTTP LAN address above requires HTTPS for microphone permission on other devices. [Voice model research](docs/research/voice_models.md) explains the model selection.
 
 ## Verify
 
@@ -62,9 +76,10 @@ npm test
 npm run lint
 npm run web:build
 npm run test:ui # with the API, web server, and PostgreSQL running
+npm run test:voice # optional live OpenRouter check with .env and local servers running
 ```
 
-The UI supports mouse, touch, and keys 1 through 6 for the Braille cell; Enter checks the pattern. Speech uses browser speech synthesis, can be muted, and has visible text equivalents. The learner can repeat a prompt. The lesson flow remains usable when Muse credentials or internet access are unavailable, although AI hints then report an error.
+The UI supports mouse, touch, and keys 1 through 6 for the Braille cell; Enter checks the pattern. Lesson speech uses browser speech synthesis, can be muted, and has visible text equivalents. The learner can repeat a prompt. The lesson flow remains usable when Muse credentials or internet access are unavailable, although AI hints then report an error.
 
 ## Architecture
 
@@ -72,13 +87,13 @@ The [E-R diagram](docs/architecture/er_diagram.md) and [sequence diagram](docs/a
 
 ## Model Usage
 
-**Muse Glimmer** (default model `meta/muse-glimmer-30b`) powers the optional personalized Braille coach. The server calls the reusable OpenRouter integration in `src/services/ai`, originally provided in `../hackathon_agent`, with a strict Zod structured-output schema. It supplies the target letter, correct dot numbers, and latest submitted mask, then requests a short spoken hint and tactile practice tip. The model does not decide correctness or write to the database: those operations are deterministic and testable. Set `OPENROUTER_API_KEY` to enable this feature. No API key is sent to the browser. The model's output is generative guidance and should be checked against the displayed dot pattern.
+**Muse Glimmer** (default model `meta/muse-glimmer-30b`) powers the optional personalized Braille coach and the voice guide's structured command classification. The server calls the reusable OpenRouter integration in `src/services/ai`, originally provided in `../hackathon_agent`, with a strict Zod structured-output schema. For hints, it receives the target letter, correct dot numbers, and latest submitted mask. For voice navigation, it receives the transcript, current route, and fixed action catalog; application code validates and resolves the route. The model does not decide answer correctness or write to the database. Set `OPENROUTER_API_KEY` to enable AI features. No API key is sent to the browser.
 
 The adaptive exercise order uses a local half-life heuristic, not an AI model. No new model was trained. The device and screenshots are interface assets; no Muse Image output is included yet.
 
 ## Demo limitations
 
-- Only A to J English six-dot letters are seeded; no contractions, numbers, or language switching.
+- Only A to J English six-dot letters are seeded; no contractions, numbers, or Turkish Braille alphabet lessons.
 - The heuristic is not validated against learner outcomes.
 - Browser speech voices vary by operating system.
 - The virtual device is functional. Physical ESP32/BLE behavior awaits protocol specifications and hardware.

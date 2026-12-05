@@ -17,7 +17,8 @@
     "web:dev": "npm --prefix web run dev",
     "web:build": "npm --prefix web run build",
     "lint": "npm --prefix web run lint",
-    "test:ui": "node scripts/smoke-ui.mjs"
+    "test:ui": "node scripts/smoke-ui.mjs",
+    "test:voice": "node --env-file=.env scripts/smoke-voice.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
