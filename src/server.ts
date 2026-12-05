@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { handleApi } from "./api.js";
+import { handleDeviceApi } from "./device-api.js";
 
 const port = Number(process.env.PORT ?? 3000);
 
@@ -13,6 +14,7 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify({ status: "ok" }));
     return;
   }
+  if (await handleDeviceApi(request, response)) return;
   if (await handleApi(request, response)) return;
   response.writeHead(404, { "content-type": "application/json; charset=utf-8" });
   response.end(JSON.stringify({ error: "Not found" }));

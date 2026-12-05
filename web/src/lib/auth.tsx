@@ -19,6 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    await api('/device/disconnect', 'POST').catch(() => {})
     await api('/auth/logout', 'POST')
     setUser(null)
   }

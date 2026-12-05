@@ -1,5 +1,5 @@
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChartNoAxesColumn, Compass, House, LogOut, Settings2, Sparkles } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumn, Compass, House, LogOut, Map, Settings2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
@@ -23,6 +23,7 @@ export function PublicLayout() {
 
 const navigation = [
   { path: '/dashboard', label: 'Dashboard', icon: House },
+  { path: '/walkthrough', label: 'Walkthrough', icon: Map },
   { path: '/lessons', label: 'Lessons', icon: BookOpen },
   { path: '/practice', label: 'Practice', icon: Sparkles },
   { path: '/progress', label: 'Progress', icon: ChartNoAxesColumn },

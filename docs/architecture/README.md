@@ -1,6 +1,6 @@
 # Architecture draft
 
-The E-R and sequence diagrams in this directory define the implemented data model and learning flow. The virtual six-button device replaces the unavailable ESP32 transport while preserving the same application boundary.
+The E-R and sequence diagrams in this directory define the implemented data model and learning flow. The virtual six-button device remains the fallback. A classic Nano USB bridge now supplies validated physical button events after explicit approval.
 
 ## Local-only setup
 
@@ -11,7 +11,7 @@ The E-R and sequence diagrams in this directory define the implemented data mode
 
 ## Product scope
 
-The current local demo supports learner accounts, English uncontracted six-dot Braille letters A through J, two lessons, spoken prompts, virtual button input, attempts, progress, saved preferences, and optional Muse Glimmer hints. The HLR-inspired half-life is an adaptive scheduling heuristic, not a clinically validated learning model. The ESP32 protocol remains unspecified.
+The current local demo supports learner accounts, English uncontracted six-dot Braille letters A through J, two lessons, spoken prompts, virtual button input, attempts, progress, saved preferences, and optional Muse Glimmer hints. The HLR-inspired half-life is an adaptive scheduling heuristic, not a clinically validated learning model. The classic Nano uses the versioned sixdots/1 USB serial protocol; physical pins await the team's wiring map.
 
 ## Boundaries
 
@@ -20,7 +20,9 @@ The current local demo supports learner accounts, English uncontracted six-dot B
 - `src/auth.ts`: password hashing and database-backed browser sessions.
 - `src/db.ts` and `db/`: PostgreSQL connection and schema.
 - `src/services/ai/`: the reusable server-side Muse integration from `../hackathon_agent`.
-- `web/src/lib/device.ts`: a virtual input adapter; replace it with an ESP32 transport only when the protocol is specified.
+- `web/src/lib/device.ts`: virtual mask operations shared by on-screen, keyboard, voice, and USB input.
 - `web/src/`: React application with separate public and authenticated layouts, using shadcn/ui and Hallmark Bloom tokens.
 
 No cloud services are required except the optional OpenRouter call for Muse Glimmer hints. An API key is supplied by the team, never committed.
+
+The USB bridge is divided between a bounded sixdots/1 parser, a stateful approval and connection manager, a Node serial adapter, and authenticated localhost HTTP/event-stream routes. The React device provider feeds the active lesson controller. See [USB feature design](../device-usb.md).

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, RotateCcw, Volume2, Sparkles, Keyboard, Check } from 'lucide-react'
+import { ArrowRight, RotateCcw, Volume2, Sparkles, Keyboard, Check, Cpu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { api, type AttemptResult, type Exercise, type Hint, type NextExercise } from '@/lib/api'
 import { virtualBrailleDevice } from '@/lib/device'
 import { useLanguage, type Language } from '@/lib/language-context'
+import { registerLessonVoiceActions, type LessonVoiceAction, type LessonVoiceOutcome } from '@/lib/voice-actions'
+import { useDevice } from '@/lib/device-context'
 
 function speak(text: string, enabled: boolean, language: Language) {
   if (!enabled || !('speechSynthesis' in window)) return
@@ -18,6 +20,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   lessonId: number; audioEnabled: boolean; onComplete?: () => void
 }) {
   const { language, t } = useLanguage()
+  const device = useDevice()
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [mask, setMask] = useState(0)
@@ -28,6 +31,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   const [error, setError] = useState('')
   const [complete, setComplete] = useState(false)
   const startedAt = useRef(0)
+  const deviceConfirmBusy = useRef(false)
 
   async function loadNext(id: number) {
     setBusy(true); setError('')
@@ -39,22 +43,23 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
       startedAt.current = Date.now()
       if (next.exercise) speak(t('Find the letter {letter}. Use dots one through six.', { letter: next.exercise.letter }), audioEnabled, language)
       if (next.completed) onComplete?.()
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the next letter.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the next letter.'); return false }
     finally { setBusy(false) }
   }
 
   async function start() {
     setBusy(true); setError('')
     try {
-      const session = await api<{ session_id: number }>('/sessions', 'POST', { lessonId })
+      const session = await api<{ session_id: number }>('/sessions', 'POST', { lessonId, deviceClientId: device.readyForInput ? device.clientId : undefined })
       setSessionId(session.session_id)
-      await loadNext(session.session_id)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start lesson.') }
+      return await loadNext(session.session_id)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start lesson.'); return false }
     finally { setBusy(false) }
   }
 
   async function submit() {
-    if (!exercise || feedback?.isCorrect || busy) return
+    if (!exercise || feedback?.isCorrect || busy) return false
     setBusy(true); setError('')
     try {
       const result = await api<AttemptResult>(`/exercises/${exercise.exercise_id}/attempts`, 'POST', {
@@ -62,19 +67,68 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
       })
       setFeedback(result)
       speak(t(result.isCorrect ? 'Yes. That is {letter}.' : 'Not yet. Try {letter} again.', { letter: result.letter }), audioEnabled, language)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not check pattern.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not check pattern.'); return false }
     finally { setBusy(false) }
   }
 
   async function askHint() {
-    if (!exercise || busy) return
+    if (!exercise || busy) return false
     setBusy(true); setError('')
     try {
       const result = await api<Hint>(`/exercises/${exercise.exercise_id}/hint`, 'POST', { language })
       setHint({ ...result, language }); setHintUsed(true); speak(result.hint, audioEnabled, language)
-    } catch (e) { setError(e instanceof Error ? e.message : 'AI coach is unavailable.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'AI coach is unavailable.'); return false }
     finally { setBusy(false) }
   }
+
+  async function handleVoiceAction(action: LessonVoiceAction, dot: number | null): Promise<LessonVoiceOutcome> {
+    if (busy) return { ok: false, message: t('Wait for the current action to finish.') }
+    if (action === 'start') {
+      if (sessionId && !complete) return { ok: false, message: t('The lesson is already started.') }
+      if (complete) { setComplete(false); setSessionId(null) }
+      return { ok: await start(), message: t('Could not start lesson.'), spoken: true }
+    }
+    if (action === 'next') {
+      if (!sessionId) return { ok: await start(), message: t('Could not start lesson.'), spoken: true }
+      if (complete) return { ok: false, message: t('This lesson is complete.') }
+      if (exercise && !feedback?.isCorrect) return { ok: false, message: t('Check the current pattern before the next letter.') }
+      return { ok: await loadNext(sessionId), message: t('Could not load the next letter.'), spoken: true }
+    }
+    if (!exercise || complete) return { ok: false, message: t('Start the lesson first.') }
+    if (action === 'check') {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      return { ok: await submit(), message: t('Could not check pattern.'), spoken: true }
+    }
+    if (action === 'clear') {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      setMask(virtualBrailleDevice.clear()); setFeedback(null)
+      return { ok: true }
+    }
+    if (action === 'repeat') {
+      speak(t('Find the letter {letter}.', { letter: exercise.letter }), true, language)
+      return { ok: true, spoken: true }
+    }
+    if (action === 'hint') return { ok: await askHint(), message: t('AI coach is unavailable.'), spoken: true }
+    if (action === 'toggle_dot' && dot && dot >= 1 && dot <= 6) {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      setMask(value => virtualBrailleDevice.toggle(value, dot))
+      return { ok: true }
+    }
+    return { ok: false, message: t('Please name a dot from one to six.') }
+  }
+
+  useEffect(() => registerLessonVoiceActions(handleVoiceAction))
+
+  useEffect(() => device.onInput(input => {
+    if (input.type === 'dot') { void handleVoiceAction('toggle_dot', input.dot); return }
+    if (input.type === 'clear') { void handleVoiceAction('clear', null); return }
+    if (deviceConfirmBusy.current) return
+    deviceConfirmBusy.current = true
+    const action = !sessionId ? 'start' : feedback?.isCorrect ? 'next' : 'check'
+    void handleVoiceAction(action, null).finally(() => { deviceConfirmBusy.current = false })
+  }))
 
   useEffect(() => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
@@ -91,7 +145,8 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   })
 
   return <section className="practice" aria-labelledby="practice-title">
-    <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {letter}', { letter: exercise.sequence_number }) : t('Ready when you are')}</span></div>
+    {device.readyForInput && <p className="connected-device" role="status"><Cpu size={17} aria-hidden="true" />{t('USB Braille device connected')}: {device.status.device?.id}</p>}
+    <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {number}', { number: exercise.sequence_number }) : t('Ready when you are')}</span></div>
     <div className="work-grid"><div className="ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
       {complete ? <div className="state-panel"><Check size={40} aria-hidden="true" /><h3>{t('You finished this lesson.')}</h3><p>{t('Your attempts and progress have been saved.')}</p><Button onClick={() => { setComplete(false); setSessionId(null) }}>{t('Practice again')}</Button></div>
         : <div className="device-stage"><div className="letter-display" aria-hidden="true">{exercise?.letter ?? '⠿'}</div><p className="prompt-text">{exercise ? t('Make the letter {letter} by raising its dots.', { letter: exercise.letter }) : t('Start the lesson to use the six-dot device.')}</p>
