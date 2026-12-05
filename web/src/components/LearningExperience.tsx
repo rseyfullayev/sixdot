@@ -3,11 +3,13 @@ import { ArrowRight, RotateCcw, Volume2, Sparkles, Keyboard, Check } from 'lucid
 import { Button } from '@/components/ui/button'
 import { api, type AttemptResult, type Exercise, type Hint, type NextExercise } from '@/lib/api'
 import { virtualBrailleDevice } from '@/lib/device'
+import { useLanguage, type Language } from '@/lib/language-context'
 
-function speak(text: string, enabled: boolean) {
+function speak(text: string, enabled: boolean, language: Language) {
   if (!enabled || !('speechSynthesis' in window)) return
   window.speechSynthesis.cancel()
   const message = new SpeechSynthesisUtterance(text)
+  message.lang = language === 'tr' ? 'tr-TR' : 'en-US'
   message.rate = 0.88
   window.speechSynthesis.speak(message)
 }
@@ -15,11 +17,12 @@ function speak(text: string, enabled: boolean) {
 export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   lessonId: number; audioEnabled: boolean; onComplete?: () => void
 }) {
+  const { language, t } = useLanguage()
   const [sessionId, setSessionId] = useState<number | null>(null)
   const [exercise, setExercise] = useState<Exercise | null>(null)
   const [mask, setMask] = useState(0)
   const [feedback, setFeedback] = useState<AttemptResult | null>(null)
-  const [hint, setHint] = useState<Hint | null>(null)
+  const [hint, setHint] = useState<(Hint & { language: Language }) | null>(null)
   const [hintUsed, setHintUsed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -34,7 +37,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
       setExercise(next.exercise ?? null)
       setMask(0); setFeedback(null); setHint(null); setHintUsed(false)
       startedAt.current = Date.now()
-      if (next.exercise) speak(`Find the letter ${next.exercise.letter}. Use dots one through six.`, audioEnabled)
+      if (next.exercise) speak(t('Find the letter {letter}. Use dots one through six.', { letter: next.exercise.letter }), audioEnabled, language)
       if (next.completed) onComplete?.()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the next letter.') }
     finally { setBusy(false) }
@@ -58,7 +61,7 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
         mask, hintUsed, responseTimeMs: Math.min(600_000, Date.now() - startedAt.current),
       })
       setFeedback(result)
-      speak(result.message, audioEnabled)
+      speak(t(result.isCorrect ? 'Yes. That is {letter}.' : 'Not yet. Try {letter} again.', { letter: result.letter }), audioEnabled, language)
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not check pattern.') }
     finally { setBusy(false) }
   }
@@ -67,11 +70,15 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
     if (!exercise || busy) return
     setBusy(true); setError('')
     try {
-      const result = await api<Hint>(`/exercises/${exercise.exercise_id}/hint`, 'POST')
-      setHint(result); setHintUsed(true); speak(result.hint, audioEnabled)
+      const result = await api<Hint>(`/exercises/${exercise.exercise_id}/hint`, 'POST', { language })
+      setHint({ ...result, language }); setHintUsed(true); speak(result.hint, audioEnabled, language)
     } catch (e) { setError(e instanceof Error ? e.message : 'AI coach is unavailable.') }
     finally { setBusy(false) }
   }
+
+  useEffect(() => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  }, [language])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -84,20 +91,20 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
   })
 
   return <section className="practice" aria-labelledby="practice-title">
-    <div className="practice-heading"><h2 id="practice-title">{complete ? 'Lesson complete' : exercise ? `Letter ${exercise.letter}` : 'Your six-dot cell'}</h2><span className="practice-step">{exercise ? `Letter ${exercise.sequence_number}` : 'Ready when you are'}</span></div>
+    <div className="practice-heading"><h2 id="practice-title">{complete ? t('Lesson complete') : exercise ? t('Letter {letter}', { letter: exercise.letter }) : t('Your six-dot cell')}</h2><span className="practice-step">{exercise ? t('Letter {letter}', { letter: exercise.sequence_number }) : t('Ready when you are')}</span></div>
     <div className="work-grid"><div className="ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-      {complete ? <div className="state-panel"><Check size={40} aria-hidden="true" /><h3>You finished this lesson.</h3><p>Your attempts and progress have been saved.</p><Button onClick={() => { setComplete(false); setSessionId(null) }}>Practice again</Button></div>
-        : <div className="device-stage"><div className="letter-display" aria-hidden="true">{exercise?.letter ?? '⠿'}</div><p className="prompt-text">{exercise ? `Make the letter ${exercise.letter} by raising its dots.` : 'Start the lesson to use the six-dot device.'}</p>
-          <div className="braille-device" role="group" aria-label="Virtual six-button Braille device">{[1, 4, 2, 5, 3, 6].map(dot => <button key={dot} type="button" className={`dot-button ${mask & (1 << (dot - 1)) ? 'is-raised' : ''}`} aria-label={`Dot ${dot}`} aria-pressed={Boolean(mask & (1 << (dot - 1)))} disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => setMask(value => virtualBrailleDevice.toggle(value, dot))}><span>{dot}</span></button>)}</div>
-          <p className="device-help"><Keyboard size={17} aria-hidden="true" /> Use keys 1 to 6 or click the dots. Press Enter to check.</p>
+      {complete ? <div className="state-panel"><Check size={40} aria-hidden="true" /><h3>{t('You finished this lesson.')}</h3><p>{t('Your attempts and progress have been saved.')}</p><Button onClick={() => { setComplete(false); setSessionId(null) }}>{t('Practice again')}</Button></div>
+        : <div className="device-stage"><div className="letter-display" aria-hidden="true">{exercise?.letter ?? '⠿'}</div><p className="prompt-text">{exercise ? t('Make the letter {letter} by raising its dots.', { letter: exercise.letter }) : t('Start the lesson to use the six-dot device.')}</p>
+          <div className="braille-device" role="group" aria-label={t('Virtual six-button Braille device')}>{[1, 4, 2, 5, 3, 6].map(dot => <button key={dot} type="button" className={`dot-button ${mask & (1 << (dot - 1)) ? 'is-raised' : ''}`} aria-label={t('Dot {dot}', { dot })} aria-pressed={Boolean(mask & (1 << (dot - 1)))} disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => setMask(value => virtualBrailleDevice.toggle(value, dot))}><span>{dot}</span></button>)}</div>
+          <p className="device-help"><Keyboard size={17} aria-hidden="true" /> {t('Use keys 1 to 6 or click the dots. Press Enter to check.')}</p>
         </div>}
     </div>
-    <div className="practice-controls"><Button className="primary-cta" disabled={busy || complete} onClick={() => { if (!sessionId) void start(); else if (!exercise || feedback?.isCorrect) void loadNext(sessionId); else void submit() }}>{busy ? 'Working…' : !sessionId ? 'Start practice' : !exercise ? 'Load letter' : feedback?.isCorrect ? 'Next letter' : 'Check pattern'} <ArrowRight aria-hidden="true" /></Button>
-      <Button variant="outline" disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => { setMask(virtualBrailleDevice.clear()); setFeedback(null) }}><RotateCcw aria-hidden="true" /> Clear</Button>
-      <Button variant="ghost" disabled={!exercise || busy} onClick={() => speak(`Find the letter ${exercise?.letter}.`, audioEnabled)}><Volume2 aria-hidden="true" /> Repeat</Button></div>
-    <div className="coach-row"><div><Sparkles size={20} aria-hidden="true" /><span><strong>Muse Glimmer coach</strong><small>Ask for a personalized hint when you need one.</small></span></div><Button variant="secondary" disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => void askHint()}>Ask for a hint</Button></div>
-    {hint && <div className="hint-panel" aria-live="polite"><strong>Coach hint</strong><p>{hint.hint}</p><p>{hint.practiceTip}</p><small>Generated with {hint.model}</small></div>}
-    {feedback && <div className={`feedback ${feedback.isCorrect ? 'is-correct' : 'is-incorrect'}`} role="status"><strong>{feedback.message}</strong>{!feedback.isCorrect && <span>Try again, or ask the coach for help.</span>}</div>}
-    {error && <div className="error-message" role="alert">{error}</div>}
+    <div className="practice-controls"><Button className="primary-cta" disabled={busy || complete} onClick={() => { if (!sessionId) void start(); else if (!exercise || feedback?.isCorrect) void loadNext(sessionId); else void submit() }}>{t(busy ? 'Working…' : !sessionId ? 'Start practice' : !exercise ? 'Load letter' : feedback?.isCorrect ? 'Next letter' : 'Check pattern')} <ArrowRight aria-hidden="true" /></Button>
+      <Button variant="outline" disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => { setMask(virtualBrailleDevice.clear()); setFeedback(null) }}><RotateCcw aria-hidden="true" /> {t('Clear')}</Button>
+      <Button variant="ghost" disabled={!exercise || busy} onClick={() => speak(t('Find the letter {letter}.', { letter: exercise?.letter ?? '' }), audioEnabled, language)}><Volume2 aria-hidden="true" /> {t('Repeat')}</Button></div>
+    <div className="coach-row"><div><Sparkles size={20} aria-hidden="true" /><span><strong>{t('Muse Glimmer coach')}</strong><small>{t('Ask for a personalized hint when you need one.')}</small></span></div><Button variant="secondary" disabled={!exercise || busy || Boolean(feedback?.isCorrect)} onClick={() => void askHint()}>{t('Ask for a hint')}</Button></div>
+    {hint?.language === language && <div className="hint-panel" aria-live="polite"><strong>{t('Coach hint')}</strong><p>{hint.hint}</p><p>{hint.practiceTip}</p><small>{t('Generated with {model}', { model: hint.model })}</small></div>}
+    {feedback && <div className={`feedback ${feedback.isCorrect ? 'is-correct' : 'is-incorrect'}`} role="status"><strong>{t(feedback.isCorrect ? 'Yes. That is {letter}.' : 'Not yet. Try {letter} again.', { letter: feedback.letter })}</strong>{!feedback.isCorrect && <span>{t('Try again, or ask the coach for help.')}</span>}</div>}
+    {error && <div className="error-message" role="alert">{t(error)}</div>}
   </section>
 }

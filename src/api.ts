@@ -113,7 +113,7 @@ async function submitAttempt(exerciseId: number, userId: number, raw: unknown) {
   finally { db.release(); }
 }
 
-async function aiHint(exerciseId: number, userId: number) {
+async function aiHint(exerciseId: number, userId: number, language: "en" | "tr") {
   const result = await pool.query(`SELECT c.letter,c.braille_mask,
     (SELECT a.submitted_mask FROM attempt a WHERE a.exercise_id=e.exercise_id ORDER BY a.submitted_at DESC LIMIT 1) AS last_mask
     FROM exercise e JOIN character c ON c.character_id=e.character_id
@@ -123,8 +123,8 @@ async function aiHint(exerciseId: number, userId: number) {
   const dots = Array.from({ length: 6 }, (_, i) => i + 1).filter(i => exercise.braille_mask & (1 << (i - 1))).join(", ");
   const schema = z.object({ hint: z.string().min(10).max(220), practiceTip: z.string().min(10).max(220) });
   const response = await generateJSON({
-    prompt: `Braille letter ${exercise.letter} has raised dots ${dots}. Last submitted six-bit mask: ${exercise.last_mask ?? "none"}. Give one concise spoken hint and a tactile practice tip. Never change the correct dots.`,
-    systemPrompt: "You are a precise Braille coach. Use plain language for screen readers. One short sentence per field.",
+    prompt: `Braille letter ${exercise.letter} has raised dots ${dots}. Last submitted six-bit mask: ${exercise.last_mask ?? "none"}. Give one concise spoken hint and a tactile practice tip. Never change the correct dots. Write both fields in ${language === "tr" ? "Turkish" : "English"}.`,
+    systemPrompt: "You are a precise Braille coach. Use plain language for screen readers. One short sentence per field. Keep the Braille letter and dot numbers accurate.",
     schema, maxTokens: 150, temperature: 0.3,
   });
   return { ...response.data, model: response.model, usage: response.usage };
@@ -189,7 +189,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     } else if (/^\/api\/exercises\/\d+\/attempts$/.test(path) && req.method === "POST") {
       send(res, 201, await submitAttempt(positiveId(path.split("/")[3]!), user.user_id, await readBody(req)));
     } else if (/^\/api\/exercises\/\d+\/hint$/.test(path) && req.method === "POST") {
-      send(res, 200, await aiHint(positiveId(path.split("/")[3]!), user.user_id));
+      const { language } = z.object({ language: z.enum(["en", "tr"]) }).parse(await readBody(req));
+      send(res, 200, await aiHint(positiveId(path.split("/")[3]!), user.user_id, language));
     } else { send(res, 404, { error: "Endpoint not found." }); }
   } catch (error) {
     if (error instanceof z.ZodError) send(res, 400, { error: "Invalid input.", details: error.flatten() });

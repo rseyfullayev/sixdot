@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="sixdots">
-  <rect width="48" height="48" rx="11" fill="#b5472c"/>
-  <g fill="#fff5ee">
+  <rect width="48" height="48" rx="11" fill="#7B2785"/>
+  <g fill="#F5C712">
     <circle cx="18" cy="14" r="3"/>
     <circle cx="30" cy="14" r="3" opacity=".4"/>
     <circle cx="18" cy="24" r="3"/>

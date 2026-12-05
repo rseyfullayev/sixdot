@@ -8,19 +8,19 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --color-paper: oklch(97% 0.01 72);
-  --color-paper-2: oklch(94.6% 0.013 70);
-  --color-paper-3: oklch(91.5% 0.016 66);
+  --color-paper: #ECE7E6;
+  --color-paper-2: #F5F1F0;
+  --color-paper-3: #DDD5D3;
   --color-ink: oklch(21% 0.024 40);
   --color-ink-2: oklch(31% 0.022 46);
   --color-muted: oklch(49% 0.02 56);
-  --color-rule: oklch(88% 0.014 64);
-  --color-sheet: oklch(98.7% 0.007 78);
-  --color-accent: oklch(53% 0.145 36);
-  --color-accent-2: oklch(66% 0.1 55);
-  --color-accent-soft: oklch(53% 0.145 36 / 0.11);
-  --color-accent-ink: oklch(98.5% 0.008 72);
-  --color-focus: oklch(53% 0.145 36);
+  --color-rule: #D4CAC8;
+  --color-sheet: #FFFCFB;
+  --color-accent: #7B2785;
+  --color-accent-2: #F5C712;
+  --color-accent-soft: rgb(123 39 133 / 0.11);
+  --color-accent-ink: #FFFFFF;
+  --color-focus: #7B2785;
   --color-success: oklch(46% 0.09 145);
   --color-error: oklch(51% 0.14 26);
   --font-display: "Ranade", ui-sans-serif, system-ui, sans-serif;
@@ -40,7 +40,7 @@
   --popover-foreground: var(--color-ink);
   --primary: var(--color-accent);
   --primary-foreground: var(--color-accent-ink);
-  --secondary: var(--color-paper-2);
+  --secondary: var(--color-accent-2);
   --secondary-foreground: var(--color-ink);
   --muted: var(--color-paper-2);
   --muted-foreground: var(--color-muted);
