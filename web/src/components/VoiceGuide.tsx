@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Mic, MicOff, Pause, Play, RotateCcw, Square, Volume2 } from 'lucide-react'
+import { Mic, MicOff, Pause, Play, RotateCcw, Square, Volume2, X } from 'lucide-react'
 import { useLanguage, type Language } from '@/lib/language-context'
+import { runLessonVoiceAction, type LessonVoiceAction } from '@/lib/voice-actions'
 
 type VoiceResult = {
   transcript: string
-  intent: 'navigate' | 'explain' | 'repeat' | 'clarify'
-  destination: 'dashboard' | 'walkthrough' | 'lessons' | 'practice' | 'progress' | 'settings' | null
+  action: 'navigate' | 'open_lesson' | 'practice_lesson' | 'lesson_action' | 'explain' | 'clarify'
+  destination: 'home' | 'login' | 'register' | 'dashboard' | 'walkthrough' | 'lessons' | 'practice' | 'progress' | 'settings' | null
+  lessonId: number | null
+  lessonAction: LessonVoiceAction | null
+  dot: number | null
   route: string | null
   reply: string
 }
@@ -34,6 +38,7 @@ export function VoiceGuide() {
   const navigate = useNavigate()
   const location = useLocation()
   const [recording, setRecording] = useState(false)
+  const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -83,7 +88,7 @@ export function VoiceGuide() {
     try {
       const response = await fetch('/api/voice/speak', {
         method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ intent: value.intent, destination: value.destination, language: spokenLanguage, currentRoute: sourceRoute }),
+        body: JSON.stringify({ action: value.action, destination: value.destination, lessonId: value.lessonId, lessonAction: value.lessonAction, dot: value.dot, language: spokenLanguage, currentRoute: sourceRoute }),
       })
       if (!response.ok) throw new Error('Voice service is unavailable.')
       const blob = await response.blob()
@@ -120,12 +125,24 @@ export function VoiceGuide() {
         body: JSON.stringify({ transcript: trimmed, language: spokenLanguage, currentRoute: sourceRoute }),
       })
       const next = await jsonResponse<VoiceResult>(response)
-      setResult(next)
+      let finalResult = next
+      let localSpoken = false
+      if (next.action === 'lesson_action' && next.lessonAction) {
+        const outcome = await runLessonVoiceAction(next.lessonAction, next.dot)
+        if (!outcome.ok) {
+          const reply = outcome.message ? t(outcome.message) : t('That action is not available here.')
+          finalResult = { ...next, reply }
+          setError(reply)
+          fallbackSpeak(reply, spokenLanguage)
+          localSpoken = true
+        } else localSpoken = Boolean(outcome.spoken)
+      }
+      setResult(finalResult)
       setResultLanguage(spokenLanguage)
       setTranscript(next.transcript)
       setStatus('')
-      if (next.intent === 'navigate' && next.route) navigate(next.route)
-      void speak(next, spokenLanguage, sourceRoute)
+      if (next.route) navigate(next.route)
+      if (!localSpoken) void speak(next, spokenLanguage, sourceRoute)
     } catch (cause) {
       setStatus('')
       setError(voiceErrorMessage(cause))
@@ -157,6 +174,7 @@ export function VoiceGuide() {
 
   async function startRecording() {
     if (busy || recording || requestingMic.current) return
+    setOpen(true)
     requestingMic.current = true
     setError('')
     setResult(null)
@@ -212,6 +230,12 @@ export function VoiceGuide() {
     return () => window.removeEventListener('keydown', onShortcut)
   })
 
+  useEffect(() => {
+    function onEscape(event: KeyboardEvent) { if (event.key === 'Escape' && !recording && !busy) setOpen(false) }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [recording, busy])
+
   useEffect(() => () => {
     request.current?.abort()
     if (recorder.current?.state === 'recording') recorder.current.stop()
@@ -222,7 +246,10 @@ export function VoiceGuide() {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
   }, [])
 
-  return <section className="voice-guide" aria-label={t('Voice guide')}>
+  return <div className="voice-access">
+    <button type="button" className="voice-shortcut" onClick={() => { if (!recording && !busy) setOpen(value => !value) }} aria-expanded={open} aria-controls="voice-guide-panel">{t('Press Ctrl+Shift+M for voice help')}</button>
+    {open && <section className="voice-guide" id="voice-guide-panel" aria-label={t('Voice guide')}>
+    <button type="button" className="voice-close" disabled={recording || busy} onClick={() => setOpen(false)} aria-label={t('Close voice guide')}><X size={18} aria-hidden="true" /></button>
     <div className="voice-guide-heading"><Mic size={19} aria-hidden="true" /><strong>{t('Voice guide')}</strong></div>
     <p>{t('Press the microphone button, say where you want to go, then stop recording. You can also type a command.')} {t('Keyboard shortcut: Ctrl+Shift+M starts or stops recording.')}</p>
     <div className="voice-guide-controls">
@@ -246,5 +273,6 @@ export function VoiceGuide() {
         <label htmlFor="voice-volume"><Volume2 size={16} aria-hidden="true" />{t('Volume')}</label><input id="voice-volume" type="range" min="0" max="1" step="0.1" value={volume} onChange={event => { const next = Number(event.target.value); setVolume(next); if (audio.current) audio.current.volume = next }} />
       </div>
     </div>}
-  </section>
+  </section>}
+  </div>
 }

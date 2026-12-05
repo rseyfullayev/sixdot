@@ -10,13 +10,17 @@ before(() => {
 afterEach(() => mock.restoreAll());
 
 test("voice navigation resolves only fixed destinations and local replies", () => {
-  assert.deepEqual(resolveVoiceIntent({ intent: "navigate", destination: "lessons" }, "tr", "/dashboard"), {
-    intent: "navigate", destination: "lessons", route: "/lessons", reply: "Dersler açılıyor.",
-  });
-  assert.equal(resolveVoiceIntent({ intent: "explain", destination: "progress" }, "en", "/dashboard").route, null);
-  assert.match(resolveVoiceIntent({ intent: "repeat", destination: null }, "en", "/practice").reply, /six-dot patterns/);
-  assert.equal(resolveVoiceIntent({ intent: "navigate", destination: null }, "en", "/dashboard").intent, "clarify");
-  assert.equal(voiceIntent.safeParse({ intent: "navigate", destination: "https://example.com" }).success, false);
+  const context = { currentRoute: "/", authenticated: false, lessons: [{ lessonId: 1, title: "First shapes", letters: ["A", "B"] }] };
+  const fields = { destination: null, lessonId: null, lessonAction: null, dot: null };
+  assert.equal(resolveVoiceIntent({ ...fields, action: "navigate", destination: "lessons" }, "tr", context).route, "/lessons");
+  assert.match(resolveVoiceIntent({ ...fields, action: "navigate", destination: "lessons" }, "tr", context).reply, /giriş/);
+  assert.equal(resolveVoiceIntent({ ...fields, action: "navigate", destination: "register" }, "en", context).route, "/register");
+  assert.equal(resolveVoiceIntent({ ...fields, action: "open_lesson", lessonId: 1 }, "en", context).route, "/lessons/1");
+  assert.equal(resolveVoiceIntent({ ...fields, action: "open_lesson", lessonId: 999 }, "en", context).action, "clarify");
+  assert.equal(resolveVoiceIntent({ ...fields, action: "practice_lesson", lessonId: 1 }, "en", context).route, "/practice?lesson=1");
+  assert.equal(resolveVoiceIntent({ ...fields, action: "lesson_action", lessonAction: "next" }, "en", context).action, "clarify");
+  assert.equal(resolveVoiceIntent({ ...fields, action: "lesson_action", lessonAction: "next" }, "en", { ...context, authenticated: true, currentRoute: "/lessons/1" }).action, "lesson_action");
+  assert.equal(voiceIntent.safeParse({ ...fields, action: "navigate", destination: "https://example.com" }).success, false);
 });
 
 test("STT sends browser WebM to Whisper with the selected language", async () => {

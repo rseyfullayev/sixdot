@@ -2,35 +2,34 @@
 
 ## Goal
 
-Let a signed-in learner speak or type a short Turkish or English command and reach the correct part of sixdots, with the same reply shown in text and read aloud. The curriculum remains English uncontracted six-dot Braille.
+Let a visitor or signed-in learner speak or type a Turkish or English command from any page, then navigate to any available page or lesson or operate the current lesson. Show every reply as text and provide speech playback. The curriculum remains English uncontracted six-dot Braille.
 
-## Assumptions
+## Design and assumptions
 
-- The existing `.env` OpenRouter key permits Muse Glimmer, Whisper Large V3 Turbo, MAI Transcribe 2.5, and MAI Voice 2.1 Flash. App and PostgreSQL stay local; model inference uses OpenRouter.
-- “Button type microphone connector” is implemented as an accessible `type="button"` push-to-talk web control while hardware details await clarification. The ESP32 packet and microphone wiring are not specified in the architecture.
-- Browser microphone recording requires localhost or HTTPS and user permission.
+- The app and PostgreSQL run locally. The server calls Muse Glimmer for command classification, Whisper Large V3 Turbo for WebM/Opus and Ogg transcription, MAI Transcribe 2.5 for supported M4A, WAV, and MP3, and MAI Voice 2.1 Flash for spoken replies through OpenRouter. Keys remain server-side.
+- The guide is mounted once above the route tree. Its small shortcut reminder is visible on public and signed-in pages. Ctrl+Shift+M starts or stops microphone recording; clicking the reminder opens a panel for typed commands and playback controls. The shortcut uses Control on macOS as well.
+- Browser microphone input needs permission and localhost or HTTPS. Recording stops after 15 seconds; the upload limit is 2 MB. Typed commands use the same interpreter without needing microphone access.
+- The server sends the current route, signed-in state, allowed destinations and actions, and the live lesson catalog to Muse Glimmer. It validates the returned structured intent against that catalog and derives the route and reply itself. A named lesson can be resolved from its number, title, or letter without hard-coded lesson routes in the prompt.
+- A route command navigates through React Router. Protected routes retain the requested path through sign-in. A lesson command goes through the active lesson component's existing handlers for start, next, check, clear, repeat, hint, or toggling dots 1–6. Those handlers still enforce the same state requirements as the visible controls.
+- Explanations and uncertain or unsupported requests produce a visible reply. The model cannot provide arbitrary URLs, click selectors, submit forms, change settings, log out, or bypass answer checking. To add a new capability, add a typed action, server validation, and a UI handler, then test the boundary. This keeps the catalog dynamic while keeping effects predictable.
 
 ## Expected behavior
 
-1. Ctrl+Shift+M or the microphone button starts a recording, shows a recording indicator, and stops when activated again or after 15 seconds. The button also works with Tab and Enter or Space. The server accepts supported audio formats up to 2 MB and discards the recording after transcription.
-   Browser WebM/Opus and Ogg recordings use Whisper Large V3 Turbo. M4A, WAV, and MP3 use MAI Transcribe 2.5.
-2. The resulting transcript is visible and editable. A typed command uses the same interpretation path.
-3. Muse Glimmer returns a structured intent. Domain rules validate a fixed destination and derive the route and localized reply; the model cannot supply an arbitrary URL or click selector. Unsupported or ambiguous commands receive a clarification reply.
-4. Navigation changes the React route. MAI Voice speaks the visible reply; browser speech synthesis is the fallback. Controls replay, pause, stop, and set volume. Voice input never submits answers, changes preferences, or logs out.
-5. When the local API cannot be reached, the guide explains that the server must be restarted instead of displaying the browser's raw “Load failed” message.
+1. The guide is available on landing, login, registration, and all learning routes. The reminder says **Press Ctrl+Shift+M for voice help**. The microphone shortcut and button start or stop recording; keyboard users can reach all controls with Tab and activate buttons with Enter or Space.
+2. The transcript is visible and editable. Commands such as “Open lesson two,” “Practice the next lesson,” and “Go to the next letter” are classified into structured actions using the current lesson catalog and route. Unknown requests receive clarification.
+3. The server validates the action and target, computes the route and reply, and rate limits voice endpoints. Visitors can use voice on public pages and are asked to sign in for protected destinations.
+4. The UI dispatches lesson actions locally. Successful actions preserve existing progress and feedback behavior. MAI Voice reads navigation replies; browser speech synthesis is the fallback. Lesson handlers speak their own prompts and feedback. Visible text remains available and playback has replay, pause, stop, and volume controls.
+5. A local API outage produces an actionable message rather than the browser's raw “Load failed” error.
 
 ## Observed results
 
-- `npm run typecheck`, `npm test` (28 tests), `npm run lint`, and `npm run web:build` passed.
-- The Chromium UI smoke test exercised the microphone button's `type="button"`, typed-command submission, allowed `/lessons` navigation, visible reply, and mobile layouts.
-- A live provider check synthesized “Dersleri aç” with MAI Voice, transcribed the MP3 as “dersleri aç.” with MAI Transcribe, and Muse Glimmer selected `navigate` to `/lessons` with the Turkish reply “Dersler açılıyor.” This used synthetic speech, not a learner microphone.
-- The same live provider sequence routed “Show my progress” to `/progress` in English. `npm run test:voice` passed through a Chromium microphone adapter using synthetic Turkish audio, the real local API, and the three configured models; it verified visible reply and navigation to `/lessons`.
-- A Chromium regression test first reproduced the missing Ctrl+Shift+M shortcut, then passed after the keyboard handler was added. A second regression test captured the raw “Load failed” error from a simulated local API outage, then passed with the actionable message. The reported outage also reproduced with both local HTTP ports closed; after restarting the API and web servers, `/health`, `/api/health`, and the web page responded successfully.
-- A valid synthetic WebM/Opus recording returned HTTP 400 from MAI Transcribe while the same speech as M4A succeeded. The WebM sample transcribed successfully with Whisper Large V3 Turbo. A provider regression test now requires WebM to use Whisper and M4A to use MAI.
-- The live Chromium voice smoke test now uploads synthetic WebM/Opus, then passes through the local API, Whisper transcription, Muse Glimmer, and navigation to `/lessons`.
+- A live Muse Glimmer call classified “Open lesson two” to an actual lesson and “Go to the next letter” to the `next` lesson action with the revised structured schema.
+- Earlier live provider checks synthesized and transcribed Turkish speech, routed “Dersleri aç” to lessons, and passed a WebM/Opus Chromium recording through the local API and configured speech models. A provider regression test requires WebM to use Whisper and M4A to use MAI after MAI returned HTTP 400 for a valid WebM sample.
+- `npm run typecheck`, `npm test` (28 tests), `npm run lint`, and `npm run web:build` passed. The Chromium UI smoke test passed landing-page access, protected lesson redirect, Ctrl+Shift+M microphone control, an API outage message, typed navigation, voice-driven next-letter action during a lesson, and the existing route and settings checks.
+- The real unauthenticated `POST /api/voice/interpret` for “Open lesson two” returned HTTP 200 and `/lessons/2`, with a sign-in reply. `npm run test:voice` passed a synthetic Turkish WebM recording through the local API, transcription, Muse Glimmer, and `/lessons` navigation. This verifies the previously failing HTTP 400 path with synthetic audio; it does not measure real microphone recognition.
 
 ## Limitations
 
 - Recognition quality and model availability vary with microphone, accent, network, and provider. No user study or accuracy claim has been made.
-- The voice guide handles navigation and explanations, not lesson answers or hardware microphone input.
-- Audio and transcript are sent to the selected model provider through OpenRouter. They are not persisted by sixdots.
+- The guide supports the listed actions. It does not perform arbitrary browser instructions or operate physical hardware. The physical microphone and ESP32 packet format remain unspecified.
+- Audio and transcripts are sent to the selected model providers through OpenRouter; sixdots does not persist them.

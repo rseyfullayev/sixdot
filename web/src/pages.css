@@ -75,7 +75,11 @@
 .mobile-brand { display: none; }
 .page-content { max-width: 1280px; margin: 0 auto; padding: 48px clamp(24px, 4vw, 72px) 80px; }
 .route-page { min-width: 0; }
-.voice-guide { max-width: 1136px; margin: 0 auto; padding: 24px clamp(24px, 4vw, 72px); border-bottom: 1px solid var(--color-rule); }
+.voice-access { position: fixed; right: 20px; bottom: 20px; z-index: 50; }
+.voice-shortcut { min-height: 44px; padding: 0 16px; border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-sheet); color: var(--color-accent); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-card); cursor: pointer; }
+.voice-guide { position: absolute; right: 0; bottom: 56px; width: min(440px, calc(100vw - 32px)); max-height: calc(100svh - 96px); overflow: auto; padding: 24px; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper); box-shadow: var(--shadow-card); }
+.voice-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); cursor: pointer; }
+.voice-close:disabled { opacity: .5; cursor: not-allowed; }
 .voice-guide-heading { display: flex; align-items: center; gap: 8px; color: var(--color-accent); }
 .voice-guide > p { color: var(--color-muted); font-size: 14px; margin: 8px 0 16px; }
 .voice-guide-controls, .voice-guide-input, .voice-playback { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

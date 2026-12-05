@@ -12,29 +12,38 @@ sequenceDiagram
     participant STT as Whisper or MAI Transcribe via OpenRouter
     participant TTS as MAI Voice via OpenRouter
 
+    opt Voice guide from any public or learning page
+        Learner->>UI: Ctrl+Shift+M or open guide and type
+        opt Microphone input
+            UI->>API: POST /api/voice/transcribe (short audio)
+            API->>STT: Transcribe in selected interface language
+            STT-->>API: Transcript
+            API-->>UI: Editable transcript
+        end
+        UI->>API: POST /api/voice/interpret (transcript and current route)
+        API->>DB: Read current lesson catalog and optional session
+        API->>Muse: Classify allowed destination, lesson, or action
+        Muse-->>API: Structured intent
+        API->>API: Validate against catalog and derive route and reply
+        API-->>UI: Validated action, route, and visible reply
+        alt Navigation to a page or lesson
+            UI->>UI: Navigate; protected route redirects through sign-in
+        else Action in active lesson
+            UI->>UI: Run existing start, next, check, clear, repeat, hint, or dot handler
+        end
+        opt Reply is not already spoken by lesson handler
+            UI->>API: POST /api/voice/speak (validated intent)
+            API->>TTS: Synthesize server-derived reply
+            TTS-->>API: MP3 audio
+            API-->>UI: MP3 audio (browser voice fallback on failure)
+        end
+        UI-->>Learner: Show reply and play controllable speech
+    end
+
     Learner->>UI: Register or log in
     UI->>API: POST /api/auth/register or /login
     API->>DB: Store or verify credential and create session
     API-->>UI: Learner and HttpOnly session cookie
-
-    opt Learner uses the voice guide
-        Learner->>UI: Press microphone button and speak, then stop
-        UI->>API: POST /api/voice/transcribe (short audio)
-        API->>STT: Transcribe in selected interface language
-        STT-->>API: Transcript
-        API-->>UI: Editable transcript
-        UI->>API: POST /api/voice/interpret (transcript and current route)
-        API->>Muse: Classify fixed navigation or explanation intent
-        Muse-->>API: Structured intent and destination
-        API->>API: Validate destination and derive local route and reply
-        API-->>UI: Allowed route and visible reply
-        UI->>UI: Navigate to the allowed page when requested
-        UI->>API: POST /api/voice/speak (validated intent)
-        API->>TTS: Synthesize the server-derived reply
-        TTS-->>API: MP3 audio
-        API-->>UI: MP3 audio (browser voice fallback on failure)
-        UI-->>Learner: Show reply and play controllable speech
-    end
 
     Learner->>UI: Open a lesson or practice path
     UI->>API: GET /api/lessons/:id and POST /api/sessions

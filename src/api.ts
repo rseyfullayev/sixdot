@@ -4,7 +4,7 @@ import { pool } from "./db.js";
 import { nextHalfLife, predictedRecall, type Knowledge } from "./learning.js";
 import { generateJSON } from "./services/ai/index.js";
 import { getAuthUser, handleAuth } from "./auth.js";
-import { interpretVoiceCommand, resolveVoiceIntent, voiceIntent } from "./voice-navigation.js";
+import { interpretVoiceCommand, resolveVoiceIntent, voiceIntent, type VoiceContext, type VoiceLesson } from "./voice-navigation.js";
 import { synthesizeSpeech, transcribeAudio, VoiceProviderError } from "./voice-provider.js";
 
 class HttpError extends Error {
@@ -38,9 +38,27 @@ const sessionSchema = z.object({ lessonId: z.number().int().positive() });
 const attemptSchema = z.object({ mask: z.number().int().min(0).max(63), hintUsed: z.boolean(), responseTimeMs: z.number().int().min(0).max(600_000) });
 const settingsSchema = z.object({ audioEnabled: z.boolean(), dailyGoal: z.number().int().min(1).max(30) });
 const languageSchema = z.enum(["en", "tr"]);
-const voiceCommandSchema = z.object({ transcript: z.string().trim().min(1).max(500), language: languageSchema, currentRoute: z.string().max(100).regex(/^\/(?:dashboard|walkthrough|lessons(?:\/\d+)?|practice|progress|settings)$/) });
+const voiceCommandSchema = z.object({ transcript: z.string().trim().min(1).max(500), language: languageSchema, currentRoute: z.string().max(100).regex(/^\/(?:$|login$|register$|dashboard$|walkthrough$|lessons(?:\/\d+)?$|practice$|progress$|settings$)/) });
 const voiceSpeechSchema = z.object({ ...voiceIntent.shape, language: languageSchema, currentRoute: voiceCommandSchema.shape.currentRoute });
 const audioFormats: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/wav": "wav", "audio/mpeg": "mp3" };
+const voiceLimits = new Map<string, { started: number; count: number }>();
+
+function limitVoice(req: IncomingMessage) {
+  const key = req.socket.remoteAddress ?? "local";
+  const now = Date.now();
+  const state = voiceLimits.get(key);
+  if (!state || now - state.started > 60_000) { voiceLimits.set(key, { started: now, count: 1 }); return; }
+  if (++state.count > 60) throw new HttpError(429, "Too many voice requests. Please wait a moment.");
+}
+
+async function voiceContext(currentRoute: string, authenticated: boolean): Promise<VoiceContext> {
+  const result = await pool.query(`SELECT l.lesson_id,l.title,array_agg(c.letter ORDER BY c.letter) FILTER (WHERE c.letter IS NOT NULL) AS letters
+    FROM lesson l LEFT JOIN lesson_character lc ON lc.lesson_id=l.lesson_id
+    LEFT JOIN character c ON c.character_id=lc.character_id
+    GROUP BY l.lesson_id ORDER BY l.sequence_number`);
+  const lessons: VoiceLesson[] = result.rows.map(row => ({ lessonId: row.lesson_id, title: row.title, letters: row.letters ?? [] }));
+  return { currentRoute, authenticated, lessons };
+}
 
 async function readAudio(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -159,8 +177,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       return true;
     }
     const user = await getAuthUser(req);
-    if (!user) { send(res, 401, { error: "Sign in required." }); return true; }
     if (path === "/api/voice/transcribe" && req.method === "POST") {
+      limitVoice(req);
       const mime = (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
       const format = audioFormats[mime];
       if (!format) throw new HttpError(415, "Unsupported recording format.");
@@ -169,14 +187,19 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
       if (!transcript) throw new HttpError(422, "No speech was detected. Please try again.");
       send(res, 200, { transcript });
     } else if (path === "/api/voice/interpret" && req.method === "POST") {
+      limitVoice(req);
       const input = voiceCommandSchema.parse(await readBody(req));
-      send(res, 200, { transcript: input.transcript, ...(await interpretVoiceCommand(input.transcript, input.language, input.currentRoute)) });
+      const context = await voiceContext(input.currentRoute, Boolean(user));
+      send(res, 200, { transcript: input.transcript, ...(await interpretVoiceCommand(input.transcript, input.language, context)) });
     } else if (path === "/api/voice/speak" && req.method === "POST") {
+      limitVoice(req);
       const input = voiceSpeechSchema.parse(await readBody(req));
-      const result = resolveVoiceIntent(input, input.language, input.currentRoute);
+      const context = await voiceContext(input.currentRoute, Boolean(user));
+      const result = resolveVoiceIntent(input, input.language, context);
       const audio = await synthesizeSpeech(result.reply, input.language);
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store" });
       res.end(audio);
+    } else if (!user) { send(res, 401, { error: "Sign in required." }); return true;
     } else if (path === "/api/lessons" && req.method === "GET") {
       const result = await pool.query(`SELECT l.*,count(DISTINCT lc.character_id)::int AS character_count,
         EXISTS(SELECT 1 FROM session s WHERE s.lesson_id=l.lesson_id AND s.user_id=$1 AND s.completed_at IS NOT NULL) AS completed

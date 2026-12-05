@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { api, type AttemptResult, type Exercise, type Hint, type NextExercise } from '@/lib/api'
 import { virtualBrailleDevice } from '@/lib/device'
 import { useLanguage, type Language } from '@/lib/language-context'
+import { registerLessonVoiceActions, type LessonVoiceAction, type LessonVoiceOutcome } from '@/lib/voice-actions'
 
 function speak(text: string, enabled: boolean, language: Language) {
   if (!enabled || !('speechSynthesis' in window)) return
@@ -39,7 +40,8 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
       startedAt.current = Date.now()
       if (next.exercise) speak(t('Find the letter {letter}. Use dots one through six.', { letter: next.exercise.letter }), audioEnabled, language)
       if (next.completed) onComplete?.()
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the next letter.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load the next letter.'); return false }
     finally { setBusy(false) }
   }
 
@@ -48,13 +50,13 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
     try {
       const session = await api<{ session_id: number }>('/sessions', 'POST', { lessonId })
       setSessionId(session.session_id)
-      await loadNext(session.session_id)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start lesson.') }
+      return await loadNext(session.session_id)
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not start lesson.'); return false }
     finally { setBusy(false) }
   }
 
   async function submit() {
-    if (!exercise || feedback?.isCorrect || busy) return
+    if (!exercise || feedback?.isCorrect || busy) return false
     setBusy(true); setError('')
     try {
       const result = await api<AttemptResult>(`/exercises/${exercise.exercise_id}/attempts`, 'POST', {
@@ -62,19 +64,59 @@ export function LearningExperience({ lessonId, audioEnabled, onComplete }: {
       })
       setFeedback(result)
       speak(t(result.isCorrect ? 'Yes. That is {letter}.' : 'Not yet. Try {letter} again.', { letter: result.letter }), audioEnabled, language)
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not check pattern.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not check pattern.'); return false }
     finally { setBusy(false) }
   }
 
   async function askHint() {
-    if (!exercise || busy) return
+    if (!exercise || busy) return false
     setBusy(true); setError('')
     try {
       const result = await api<Hint>(`/exercises/${exercise.exercise_id}/hint`, 'POST', { language })
       setHint({ ...result, language }); setHintUsed(true); speak(result.hint, audioEnabled, language)
-    } catch (e) { setError(e instanceof Error ? e.message : 'AI coach is unavailable.') }
+      return true
+    } catch (e) { setError(e instanceof Error ? e.message : 'AI coach is unavailable.'); return false }
     finally { setBusy(false) }
   }
+
+  async function handleVoiceAction(action: LessonVoiceAction, dot: number | null): Promise<LessonVoiceOutcome> {
+    if (busy) return { ok: false, message: t('Wait for the current action to finish.') }
+    if (action === 'start') {
+      if (sessionId && !complete) return { ok: false, message: t('The lesson is already started.') }
+      if (complete) { setComplete(false); setSessionId(null) }
+      return { ok: await start(), message: t('Could not start lesson.'), spoken: true }
+    }
+    if (action === 'next') {
+      if (!sessionId) return { ok: await start(), message: t('Could not start lesson.'), spoken: true }
+      if (complete) return { ok: false, message: t('This lesson is complete.') }
+      if (exercise && !feedback?.isCorrect) return { ok: false, message: t('Check the current pattern before the next letter.') }
+      return { ok: await loadNext(sessionId), message: t('Could not load the next letter.'), spoken: true }
+    }
+    if (!exercise || complete) return { ok: false, message: t('Start the lesson first.') }
+    if (action === 'check') {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      return { ok: await submit(), message: t('Could not check pattern.'), spoken: true }
+    }
+    if (action === 'clear') {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      setMask(virtualBrailleDevice.clear()); setFeedback(null)
+      return { ok: true }
+    }
+    if (action === 'repeat') {
+      speak(t('Find the letter {letter}.', { letter: exercise.letter }), true, language)
+      return { ok: true, spoken: true }
+    }
+    if (action === 'hint') return { ok: await askHint(), message: t('AI coach is unavailable.'), spoken: true }
+    if (action === 'toggle_dot' && dot && dot >= 1 && dot <= 6) {
+      if (feedback?.isCorrect) return { ok: false, message: t('This letter is already complete. Ask for the next letter.') }
+      setMask(value => virtualBrailleDevice.toggle(value, dot))
+      return { ok: true }
+    }
+    return { ok: false, message: t('Please name a dot from one to six.') }
+  }
+
+  useEffect(() => registerLessonVoiceActions(handleVoiceAction))
 
   useEffect(() => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()

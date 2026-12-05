@@ -42,6 +42,7 @@ try {
     }
     Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: SyntheticRecorder })
   }, sampleBase64)
+  await page.click('.voice-shortcut')
   await page.click('.voice-mic-button')
   await page.waitForSelector('.voice-mic-button.is-recording')
   await page.click('.voice-mic-button')
