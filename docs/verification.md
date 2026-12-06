@@ -1,4 +1,4 @@
-# sixdots multi-page learning app verification
+# sixdot multi-page learning app verification
 
 ## Goal and assumptions
 

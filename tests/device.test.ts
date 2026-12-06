@@ -24,6 +24,7 @@ function fixture() {
 }
 
 test("versioned Nano messages accept only known bounded actions", () => {
+  assert.deepEqual(parseDeviceLine("HELLO,1,SIXDOT-DEMO,1.0"), { type: "hello", deviceId: "SIXDOT-DEMO", firmwareVersion: "1.0" });
   assert.deepEqual(parseDeviceLine("HELLO,1,SIXDOTS-DEMO,1.0"), { type: "hello", deviceId: "SIXDOTS-DEMO", firmwareVersion: "1.0" });
   assert.deepEqual(parseDeviceLine("E,7,DOT,6"), { type: "dot", dot: 6, sequence: 7 });
   assert.deepEqual(parseDeviceLine("E,8,CONFIRM"), { type: "confirm", sequence: 8 });
@@ -38,7 +39,7 @@ test("serial framing handles split lines and discards an oversized line", () => 
   framer.push(Buffer.from("HELLO,1,SIX"));
   framer.push(Buffer.from("DOTS-DEMO,1.0\r\n"));
   framer.push(Buffer.from("x".repeat(200) + "\nE,1,DOT,2\n"));
-  assert.deepEqual(lines, ["HELLO,1,SIXDOTS-DEMO,1.0", "E,1,DOT,2"]);
+  assert.deepEqual(lines, ["HELLO,1,SIXDOT-DEMO,1.0", "E,1,DOT,2"]);
 });
 
 test("connection waits for approval and a valid handshake before delivering input", async () => {
@@ -51,12 +52,12 @@ test("connection waits for approval and a valid handshake before delivering inpu
   assert.equal(port.written.length, 0);
   await assert.rejects(bridge.approve(2, pending.pending!.requestId, async () => 7), /no longer available|expired/i);
   const approval = bridge.approve(1, pending.pending!.requestId, async (id, firmwareVersion) => {
-    assert.equal(id, "SIXDOTS-DEMO");
+    assert.equal(id, "SIXDOT-DEMO");
     assert.equal(firmwareVersion, "1.0");
     return 7;
   });
   port.emit("E,1,DOT,1");
-  port.emit("HELLO,1,SIXDOTS-DEMO,1.0");
+  port.emit("HELLO,1,SIXDOT-DEMO,1.0");
   assert.equal((await approval).phase, "connected");
   assert.deepEqual(port.written, ["HELLO?\n"]);
   assert.equal(bridge.deviceIdFor(1), null);
@@ -88,7 +89,7 @@ test("rejecting a peripheral request never opens the serial port", async () => {
   assert.deepEqual(port.written, []);
 });
 
-test("a port without sixdots firmware times out and closes without registration", async () => {
+test("a port without sixdot firmware times out and closes without registration", async () => {
   const port = new FakePort();
   const bridge = new DeviceBridge({
     list: async () => [{ id: "usb-test", label: "USB test" }],

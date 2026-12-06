@@ -16,9 +16,10 @@ const history = options.extend({
 function request(input: HistoryInput): ChatCompletionCreateParamsBase {
   const parsed = history.safeParse(input);
   if (!parsed.success) throw new AIError("INPUT");
-  const { messages, systemPrompt, temperature, maxTokens, model } = parsed.data;
+  const { messages, systemPrompt, temperature, maxTokens, model, reasoningEffort } = parsed.data;
   if (systemPrompt) messages.unshift({ role: "system", content: systemPrompt });
-  return { messages, model: model ?? getClient().model, temperature, max_tokens: maxTokens };
+  return { messages, model: model ?? getClient().model, temperature, max_tokens: maxTokens,
+    ...(reasoningEffort && { reasoning_effort: reasoningEffort }) };
 }
 
 function withPrompt(input: TextInput): HistoryInput {

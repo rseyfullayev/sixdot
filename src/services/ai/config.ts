@@ -22,5 +22,6 @@ export const options = z.object({
   model: z.string().trim().min(1).optional(),
   temperature: z.number().min(0).max(2).optional(),
   maxTokens: z.number().int().positive().default(1024),
+  reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
   systemPrompt: z.string().trim().min(1).optional(),
 });

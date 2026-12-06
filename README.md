@@ -1,6 +1,6 @@
-# sixdots: learn Braille by touch
+# sixdot: learn Braille by touch
 
-sixdots is a local web application for practicing English uncontracted six-dot Braille. A learner chooses a lesson, enters dots with virtual controls or an approved USB Nano, hears the target letter, receives immediate feedback, and can request a personalized Muse Glimmer hint. Attempts and adaptive knowledge state are stored in PostgreSQL. A classic Arduino Nano can provide USB input after explicit approval in Settings; the virtual input remains available.
+sixdot is a local web application for practicing English uncontracted six-dot Braille. A learner chooses a lesson, enters dots with virtual controls or an approved USB Nano, hears the target letter, receives immediate feedback, and can request a personalized Muse Glimmer hint. Attempts and adaptive knowledge state are stored in PostgreSQL. A classic Arduino Nano can provide USB input after explicit approval in Settings; the virtual input remains available.
 
 This project addresses **A1: Education & Learning** in the Student Hackathon 2026 technical brief. The current demo covers letters A through J in two lessons. It is a learning prototype, not a validated accessibility or educational outcome study.
 

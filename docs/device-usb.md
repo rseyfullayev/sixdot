@@ -2,24 +2,23 @@
 
 ## Goal
 
-Let a signed-in learner use a classic Arduino Nano as a six-button input peripheral for the local sixdots web app in Safari. The curriculum remains English uncontracted six-dot Braille, letters A–J. The virtual buttons and keyboard remain available.
+Let a signed-in learner use a classic Arduino Nano as a six-button input peripheral for the local sixdot web app in Safari. The curriculum remains English uncontracted six-dot Braille, letters A–J. The virtual buttons and keyboard remain available.
 
 ## Assumptions and decisions
 
 - The Nano is connected by USB to the same Mac that runs the Node server. Bluetooth is outside this feature.
-- Physical controls are momentary buttons wired to ground with the Nano's internal pull-up resistors. Dots 1–6 each have one button; Confirm and Clear are optional. The actual pin numbers have not been supplied.
-- The sketch in firmware/nano/sixdots_nano.ino uses -1 for every pin until wiring is confirmed. It intentionally sends no button events before configuration.
+- Physical controls are momentary buttons wired between D2–D7 and ground with the Nano's internal pull-up resistors. D2 maps to dot 1, continuing through D7 for dot 6. Confirm and Clear are optional and disabled by default.
 - The server is the only process that opens the USB serial port. Safari receives validated input over a same-origin Server-Sent Events stream. The Arduino IDE Serial Monitor must release the port first.
 - A port appearing in Settings is only a candidate. Requesting it moves to waiting for approval; approving opens it; a valid HELLO message is required before the UI says Connected.
 - One connected peripheral and one active browser tab are supported. No button event is queued or replayed after reconnect, because replaying a dot toggle would invert the visible state twice.
 - The USB protocol, parser, and bridge are separate from learning rules. The model never interprets hardware events. The existing attempt API remains responsible for answer correctness and persistence.
 
-## Firmware protocol: sixdots/1
+## Firmware protocol: sixdot/1
 
 The host and sketch use 115200 baud, ASCII lines terminated by LF, and a maximum accepted line length of 80 characters.
 
 ~~~text
-HELLO,1,SIXDOTS-DEMO,1.0
+HELLO,1,SIXDOT-DEMO,1.0
 E,0,DOT,1
 E,1,CONFIRM
 E,2,CLEAR
@@ -29,7 +28,7 @@ The host can send HELLO? followed by LF after opening the port. Firmware replies
 
 The classic Nano may reset when the serial port opens. The bridge waits up to five seconds for HELLO after opening; it does not treat the open callback alone as approval. A later HELLO resets event sequence tracking. If a different device ID appears on the same connection, the bridge disconnects it.
 
-Before flashing the sketch, replace every -1 in DOT_PINS with the actual pin number. Set CONFIRM_PIN and CLEAR_PIN if those buttons exist. Assign a distinct DEVICE_ID when more than one unit is used. Confirm each input with the Settings test before using a lesson.
+The main sketch uses D2–D7 for dots 1–6. Wire each button between its assigned digital pin and GND, then flash firmware/nano/sixdot_nano.ino. Set CONFIRM_PIN and CLEAR_PIN if those buttons exist. Assign a distinct DEVICE_ID when more than one unit is used. Older firmware using a `SIXDOTS-` device ID remains compatible. Confirm each input with the Settings test before using a lesson. For a no-wiring serial simulation, use firmware/nano/button_test/button_test.ino instead.
 
 ## Server flow
 

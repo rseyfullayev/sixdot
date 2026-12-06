@@ -171,7 +171,7 @@ try {
       if (path === '/api/device/ports') data = { ports: [{ id: '/dev/cu.usbserial-test', label: 'Nano USB (test port)' }] }
       else if (path === '/api/device/request') data = pending
       else if (path === '/api/device/reject' || path === '/api/device/disconnect') data = disconnected
-      else if (path === '/api/device/approve') data = { phase: 'connected', message: 'USB device connected.', pending: null, device: { id: 'SIXDOTS-DEMO', firmwareVersion: '1.0', label: 'Nano USB (test port)' } }
+      else if (path === '/api/device/approve') data = { phase: 'connected', message: 'USB device connected.', pending: null, device: { id: 'SIXDOT-DEMO', firmwareVersion: '1.0', label: 'Nano USB (test port)' } }
       else return previousFetch(input, init)
       return Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } }))
     }

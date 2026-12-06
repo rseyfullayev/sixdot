@@ -9,9 +9,7 @@ input { caret-color: var(--color-accent); }
 .topbar { min-height: 86px; display: flex; align-items: center; justify-content: space-between; padding: 20px clamp(24px, 4vw, 72px); border-bottom: 1px solid var(--color-rule); }
 .brand { display: inline-flex; align-items: center; gap: 16px; color: var(--color-ink); text-decoration: none; font-size: 23px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.05; }
 .brand small { display: block; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--color-muted); margin-top: 4px; }
-.brand-cell { display: grid; grid-template-columns: repeat(2, 5px); grid-template-rows: repeat(3, 5px); gap: 4px 4px; padding: 12px; border-radius: var(--radius-inner); background: var(--color-accent); box-shadow: var(--shadow-card); }
-.brand-cell i { display: block; border-radius: 50%; background: var(--color-accent-ink); }
-.brand-cell i:nth-child(2), .brand-cell i:nth-child(4) { opacity: .35; }
+.brand-logo { display: block; width: 40px; height: 48px; border-radius: 10px; box-shadow: var(--shadow-card); }
 .top-actions { display: flex; align-items: center; gap: 12px; }
 .mode-badge { font-size: 12px; font-weight: 500; color: var(--color-ink-2); background: var(--color-paper-2); border-radius: var(--radius-pill); padding: 8px 12px; }
 .top-actions button { width: 44px; height: 44px; }

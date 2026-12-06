@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "./db.js";
 import { nextHalfLife, predictedRecall, type Knowledge } from "./learning.js";
 import { generateJSON } from "./services/ai/index.js";
+import { AIError } from "./services/ai/errors.js";
 import { getAuthUser, handleAuth } from "./auth.js";
 import { interpretVoiceCommand, resolveVoiceIntent, voiceIntent, type VoiceContext, type VoiceLesson } from "./voice-navigation.js";
 import { synthesizeSpeech, transcribeAudio, VoiceProviderError } from "./voice-provider.js";
@@ -73,7 +74,7 @@ async function readAudio(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-async function nextExercise(sessionId: number, userId: number) {
+async function nextExercise(sessionId: number, userId: number, orderedLesson = false) {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
@@ -105,7 +106,9 @@ async function nextExercise(sessionId: number, userId: number) {
       correct_count: row.correct_count, incorrect_count: row.incorrect_count,
       half_life: row.half_life, last_reviewed_at: row.last_reviewed_at,
     } as Knowledge : null) })).sort((a, b) => a.recall - b.recall || a.letter.localeCompare(b.letter));
-    const choice = ranked[0]!;
+    const choice = orderedLesson
+      ? ranked.sort((a, b) => a.letter.localeCompare(b.letter))[0]!
+      : ranked[0]!;
     const exerciseType = choice.correct_count ? "recall" : "guided";
     const sequence = Number(last?.sequence_number ?? 0) + 1;
     const created = await db.query(`INSERT INTO exercise (session_id,character_id,sequence_number,predicted_recall,exercise_type)
@@ -159,12 +162,22 @@ async function aiHint(exerciseId: number, userId: number, language: "en" | "tr")
   if (!exercise) throw new HttpError(404, "Exercise not found.");
   const dots = Array.from({ length: 6 }, (_, i) => i + 1).filter(i => exercise.braille_mask & (1 << (i - 1))).join(", ");
   const schema = z.object({ hint: z.string().min(10).max(220), practiceTip: z.string().min(10).max(220) });
-  const response = await generateJSON({
-    prompt: `Braille letter ${exercise.letter} has raised dots ${dots}. Last submitted six-bit mask: ${exercise.last_mask ?? "none"}. Give one concise spoken hint and a tactile practice tip. Never change the correct dots. Write both fields in ${language === "tr" ? "Turkish" : "English"}.`,
-    systemPrompt: "You are a precise Braille coach. Use plain language for screen readers. One short sentence per field. Keep the Braille letter and dot numbers accurate.",
-    schema, maxTokens: 150, temperature: 0.3,
-  });
-  return { ...response.data, model: response.model, usage: response.usage };
+  try {
+    const response = await generateJSON({
+      prompt: `Braille letter ${exercise.letter} has raised dots ${dots}. Last submitted six-bit mask: ${exercise.last_mask ?? "none"}. Give one concise spoken hint and a tactile practice tip. Never change the correct dots. Write both fields in ${language === "tr" ? "Turkish" : "English"}.`,
+      systemPrompt: "You are a precise Braille coach. Use plain language for screen readers. One short sentence per field. Keep the Braille letter and dot numbers accurate.",
+      schema, maxTokens: 4096, reasoningEffort: "low", temperature: 0.3,
+    });
+    return { ...response.data, model: response.model, usage: response.usage };
+  } catch (error) {
+    if (!(error instanceof AIError) || error.code !== "EMPTY") throw error;
+    console.error("[AI_HINT_EMPTY] Muse returned empty content; using a Braille-dot fallback.");
+    return language === "tr"
+      ? { hint: `${exercise.letter} harfi için ${dots} numaralı kabartı noktalarını hisset.`,
+        practiceTip: "Noktaları yukarıdan aşağıya sırayla bul, sonra birlikte bas.", model: "Built-in fallback" }
+      : { hint: `For ${exercise.letter}, feel the raised dots ${dots}.`,
+        practiceTip: `Trace dots ${dots} from top to bottom, then press them together.`, model: "Built-in fallback" };
+  }
 }
 
 export async function handleApi(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
@@ -223,7 +236,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
         RETURNING session_id,started_at`, [user.user_id, input.lessonId, device.rows[0].device_id]);
       send(res, 201, result.rows[0]);
     } else if (/^\/api\/sessions\/\d+\/next$/.test(path) && req.method === "POST") {
-      send(res, 200, await nextExercise(positiveId(path.split("/")[3]!), user.user_id));
+      const orderedLesson = new URL(req.url ?? "/", "http://localhost").searchParams.get("order") === "lesson";
+      send(res, 200, await nextExercise(positiveId(path.split("/")[3]!), user.user_id, orderedLesson));
     } else if (path === "/api/progress" && req.method === "GET") {
       const result = await pool.query(`SELECT c.letter,c.braille_mask,uk.correct_count,uk.incorrect_count,uk.half_life,uk.last_reviewed_at
         FROM user_knowledge uk JOIN character c ON c.character_id=uk.character_id

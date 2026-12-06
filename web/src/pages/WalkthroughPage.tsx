@@ -14,7 +14,7 @@ export function WalkthroughPage() {
   const { t } = useLanguage()
   return <div className="route-page walkthrough-page">
     <div className="page-intro">
-      <h1>{t('Find your way around sixdots.')}</h1>
+      <h1>{t('Find your way around sixdot.')}</h1>
       <p>{t('Start here, then open any area when you are ready.')}</p>
     </div>
     <nav className="walkthrough-toc" aria-label={t('On this page')}>

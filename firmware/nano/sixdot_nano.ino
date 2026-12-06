@@ -1,15 +1,16 @@
 /*
-  sixdots/1 classic Arduino Nano USB serial firmware skeleton.
-  Set each pin to its real wiring before flashing. -1 leaves it disabled.
-  Buttons are assumed momentary, wired to GND with INPUT_PULLUP.
-  This sketch does not read any input until the pin map is configured.
+  sixdot/1 classic Arduino Nano USB serial firmware.
+  Wire one momentary button from each pin D2-D7 to GND:
+    D2 = dot 1, D3 = dot 2, D4 = dot 3,
+    D5 = dot 4, D6 = dot 5, D7 = dot 6.
+  INPUT_PULLUP is enabled internally; no external resistors are needed.
 */
 #include <string.h>
 
-const int8_t DOT_PINS[6] = { -1, -1, -1, -1, -1, -1 };
+const int8_t DOT_PINS[6] = { 2, 3, 4, 5, 6, 7 };
 const int8_t CONFIRM_PIN = -1;
 const int8_t CLEAR_PIN = -1;
-const char DEVICE_ID[] = "SIXDOTS-DEMO"; // Replace if more than one device is used.
+const char DEVICE_ID[] = "SIXDOT-DEMO"; // Replace if more than one device is used.
 const char FIRMWARE_VERSION[] = "1.0";
 const unsigned long DEBOUNCE_MS = 30;
 

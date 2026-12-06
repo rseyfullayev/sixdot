@@ -32,4 +32,4 @@ Let a visitor or signed-in learner speak or type a Turkish or English command fr
 
 - Recognition quality and model availability vary with microphone, accent, network, and provider. No user study or accuracy claim has been made.
 - The guide supports the listed actions. It does not perform arbitrary browser instructions or operate physical hardware. The physical microphone and ESP32 packet format remain unspecified.
-- Audio and transcripts are sent to the selected model providers through OpenRouter; sixdots does not persist them.
+- Audio and transcripts are sent to the selected model providers through OpenRouter; sixdot does not persist them.

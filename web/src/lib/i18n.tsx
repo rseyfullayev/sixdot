@@ -2,11 +2,32 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { LanguageContext, type Language, type Translation } from './language-context'
 
 const turkish: Record<string, string> = {
-  'sixdots home': 'sixdots ana sayfa',
+  'sixdot home': 'sixdot ana sayfa',
   'Public navigation': 'Genel gezinme',
   'Learning navigation': 'Öğrenme menüsü',
   'Log in': 'Giriş yap',
   'Get started': 'Başla',
+  'Pricing': 'Fiyatlar',
+  'Simple plans': 'Basit planlar',
+  'Choose how you learn.': 'Öğrenme şeklini seç.',
+  'Start with the full Braille learning path, then add more AI coaching when you need it.': 'Braille öğrenme yoluna ücretsiz başla, ihtiyaç duyduğunda yapay zekâ koçluğunu artır.',
+  'Free': 'Ücretsiz',
+  'Build a steady Braille practice.': 'Düzenli Braille alıştırmaları yap.',
+  'forever': 'daima',
+  'All beginner lessons': 'Tüm başlangıç dersleri',
+  'Keyboard and USB Nano input': 'Klavye ve USB Nano girişi',
+  'Progress tracking': 'İlerleme takibi',
+  'A limited number of AI hints': 'Sınırlı sayıda yapay zekâ ipucu',
+  'Premium': 'Premium',
+  'More coaching': 'Daha fazla koçluk',
+  'More room to practice with your AI coach.': 'Yapay zekâ koçunla daha fazla alıştırma yap.',
+  'per month': 'aylık',
+  'Everything in Free': 'Ücretsiz plandaki her şey',
+  'Expanded Muse Glimmer hints': 'Daha fazla Muse Glimmer ipucu',
+  'Personalized practice guidance': 'Kişiselleştirilmiş alıştırma rehberliği',
+  'Cancel any time': 'İstediğin zaman iptal et',
+  'Choose Premium': 'Premium’u seç',
+  'Preview pricing. Payments and premium access are not enabled yet.': 'Örnek fiyatlandırma. Ödeme ve Premium erişimi henüz etkin değil.',
   'Learn by touch. Practice at your pace.': 'Dokunarak öğren. Kendi hızında çalış.',
   'English six-dot Braille': 'İngilizce altı noktalı Braille',
   'Dashboard': 'Ana sayfa',
@@ -53,7 +74,7 @@ const turkish: Record<string, string> = {
   'No speech was detected. Please try again.': 'Konuşma algılanmadı. Tekrar dene.',
   'Voice service is unavailable.': 'Ses hizmeti kullanılamıyor.',
   'Cannot reach the local API. Restart the server and try again.': 'Yerel API sunucusuna ulaşılamıyor. Sunucuyu yeniden başlatıp tekrar deneyin.',
-  'Find your way around sixdots.': 'sixdots içinde yolunu bul.',
+  'Find your way around sixdot.': 'sixdot içinde yolunu bul.',
   'Start here, then open any area when you are ready.': 'Buradan başla, sonra hazır olduğunda istediğin bölümü aç.',
   'On this page': 'Bu sayfada',
   'Your home': 'Ana sayfan',
@@ -104,8 +125,17 @@ const turkish: Record<string, string> = {
   'At least 10 characters.': 'En az 10 karakter.',
   'Please wait…': 'Lütfen bekle…',
   'Already have an account?': 'Zaten hesabın var mı?',
-  'New to sixdots?': 'sixdots’ta yeni misin?',
+  'New to sixdot?': 'sixdot’ta yeni misin?',
   'Could not continue.': 'İşlem sürdürülemedi.',
+  'First listen to every letter and its dot numbers in order. Then show what you remember by entering each pattern.': 'Önce tüm harfleri ve nokta numaralarını sırayla dinle. Ardından her deseni girerek neleri hatırladığını göster.',
+  'Listen for the letter, then press the named dots in order.': 'Harf adını dinle, ardından söylenen noktaları sırayla seç.',
+  'Press dot {dot} now.': 'Şimdi {dot}. noktaya bas.',
+  'Raise those dots, then check your pattern.': 'Bu noktaları kabart ve desenini kontrol et.',
+  'Lesson letter {letter}, number {number} of {total}.': 'Dersin {number}. harfi, toplam {total} harf: {letter}.',
+  'Teaching letter {number} of {total}. Listen to the dot sequence.': '{total} harften {number}. harf öğretiliyor. Nokta sırasını dinle.',
+  'Teaching is complete. Now show what you remember.': 'Öğretim tamamlandı. Şimdi neleri hatırladığını göster.',
+  'Listen for the letter, then enter the dots you remember.': 'Harf adını dinle ve hatırladığın noktaları gir.',
+  'Moving to next letter…': 'Sonraki harfe geçiliyor…',
   'Keep your learning moving, {name}.': 'Öğrenmeye devam et, {name}.',
   'A few focused minutes can make the next pattern feel familiar.': 'Birkaç dakikalık odaklı çalışma, sıradaki deseni tanıdık kılabilir.',
   'Today’s goal': 'Bugünkü hedef',
@@ -278,7 +308,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   })
   useEffect(() => {
     document.documentElement.lang = language
-    document.title = language === 'tr' ? 'sixdots | Braille Öğren' : 'sixdots | Learn Braille'
+    document.title = language === 'tr' ? 'sixdot | Braille Öğren' : 'sixdot | Learn Braille'
     try { localStorage.setItem('sixdots-language', language) } catch { /* Storage can be unavailable. */ }
   }, [language])
   const t: Translation = (english, values) => {

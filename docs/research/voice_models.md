@@ -1,6 +1,6 @@
 # Voice navigation model research
 
-Checked 2026-12-05. This note covers model and API choices for a Turkish/English voice guide in the local sixdots web app. Model availability, prices, voices, and provider policies should be checked again before implementation.
+Checked 2026-12-05. This note covers model and API choices for a Turkish/English voice guide in the local sixdot web app. Model availability, prices, voices, and provider policies should be checked again before implementation.
 
 ## The three jobs
 

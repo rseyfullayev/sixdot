@@ -11,7 +11,7 @@ The E-R and sequence diagrams in this directory define the implemented data mode
 
 ## Product scope
 
-The current local demo supports learner accounts, English uncontracted six-dot Braille letters A through J, two lessons, spoken prompts, virtual button input, attempts, progress, saved preferences, and optional Muse Glimmer hints. The HLR-inspired half-life is an adaptive scheduling heuristic, not a clinically validated learning model. The classic Nano uses the versioned sixdots/1 USB serial protocol; physical pins await the team's wiring map.
+The current local sixdot demo supports learner accounts, English uncontracted six-dot Braille letters A through J, two lessons, spoken prompts, virtual button input, attempts, progress, saved preferences, and optional Muse Glimmer hints. The HLR-inspired half-life is an adaptive scheduling heuristic, not a clinically validated learning model. The classic Nano uses the versioned sixdot/1 USB serial protocol; physical pins await the team's wiring map.
 
 ## Boundaries
 
@@ -25,4 +25,4 @@ The current local demo supports learner accounts, English uncontracted six-dot B
 
 No cloud services are required except the optional OpenRouter call for Muse Glimmer hints. An API key is supplied by the team, never committed.
 
-The USB bridge is divided between a bounded sixdots/1 parser, a stateful approval and connection manager, a Node serial adapter, and authenticated localhost HTTP/event-stream routes. The React device provider feeds the active lesson controller. See [USB feature design](../device-usb.md).
+The USB bridge is divided between a bounded sixdot/1 parser, a stateful approval and connection manager, a Node serial adapter, and authenticated localhost HTTP/event-stream routes. The React device provider feeds the active lesson controller. See [USB feature design](../device-usb.md).

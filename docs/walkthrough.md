@@ -2,7 +2,7 @@
 
 ## Goal
 
-Give a new learner a clear route through the local sixdots app and direct links to each learning area.
+Give a new learner a clear route through the local sixdot app and direct links to each learning area.
 
 ## Assumptions
 

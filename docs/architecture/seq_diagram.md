@@ -1,6 +1,6 @@
 ## Implemented learning sequence
 
-The browser keeps the virtual six-button Braille cell. A classic Arduino Nano can also send button events over USB serial to the local Node bridge after the learner approves the peripheral in Settings. The physical pin map remains to be configured for the actual wiring.
+The browser keeps the virtual six-button Braille cell. A classic Arduino Nano can also send button events over USB serial to the local Node bridge after the learner approves the peripheral in Settings. The firmware maps six buttons on D2–D7 to dots 1–6.
 
 ```mermaid
 sequenceDiagram
@@ -62,29 +62,59 @@ sequenceDiagram
         UI->>Bridge: Claim active input tab
     end
 
-    Learner->>UI: Open a lesson or practice path
-    UI->>API: GET /api/lessons/:id and POST /api/sessions
-    API->>DB: Read lesson and create learner session with connected or virtual device
-    API-->>UI: Lesson and session ID
+    Learner->>UI: Open a lesson
+    UI->>API: GET /api/lessons/:id
+    API->>DB: Read lesson and its letters in lesson order
+    API-->>UI: Lesson letters and Braille masks
 
-    loop Until each letter in the lesson is solved
-        UI->>API: POST /api/sessions/:id/next
+    loop Before assessment, once for the entire guided lesson
+        UI->>UI: Display each letter and its pattern
+        UI-->>Learner: Speak letter, then name its raised dots in numeric order with pauses
+    end
+    UI-->>Learner: Teaching complete; begin recall assessment
+    UI->>API: POST /api/sessions
+    API->>DB: Create learner session with connected or virtual device
+    API-->>UI: Session ID
+
+    loop For each letter; after a correct answer, request the next letter or completion state
+        UI->>API: POST /api/sessions/:id/next?order=lesson (Lessons page)
         API->>DB: Read knowledge and session exercises
-        API->>API: Rank remaining letters by estimated recall
-        API-->>UI: Next letter and exercise ID
-        UI-->>Learner: Display and optionally speak target letter
-        Learner->>UI: Toggle six dots by browser button or keyboard
-        opt Physical Nano input
-            Learner->>Nano: Press dot, Confirm, or Clear button
-            Nano-->>Bridge: Debounced, versioned serial event
-            Bridge-->>UI: Validated event to active tab only
-            UI->>UI: Apply existing lesson action
+        alt Exercise remains
+            alt Guided lesson
+                API->>API: Select the next unsolved letter in lesson order
+            else Practice page
+                API->>API: Rank remaining letters by estimated recall
+            end
+            API-->>UI: Next letter and exercise ID
+            UI-->>Learner: Speak target letter without naming the answer dots
+        else All lesson letters are complete
+            API->>DB: Mark lesson session completed
+            API-->>UI: Lesson complete
         end
-        UI->>API: POST /api/exercises/:id/attempts
-        API->>API: Compare six-bit mask to Braille answer
-        API->>DB: Save attempt and update knowledge state
-        API-->>UI: Correctness and text feedback
-        UI-->>Learner: Show and optionally speak feedback
+        Learner->>UI: Toggle dots by browser button or keyboard
+        UI->>UI: Update the six-bit Braille cell; do not submit an attempt
+        opt Physical Nano input
+            Learner->>Nano: Press a dot, Confirm, or Clear button
+            Nano-->>Bridge: Debounced, versioned serial event
+            Bridge-->>UI: Validated event to the claimed tab only
+            alt Dot event
+                UI->>UI: Toggle that dot in the six-bit cell
+            else Clear event
+                UI->>UI: Clear the cell and reset current feedback
+            else Confirm event
+                UI->>UI: Start lesson, check answer, or load next letter based on lesson state
+            end
+        end
+        opt Learner checks the current pattern using Check pattern, Enter, or Confirm
+            UI->>API: POST /api/exercises/:id/attempts with current six-bit mask
+            API->>API: Compare submitted mask to Braille answer
+            API->>DB: Save attempt and update knowledge state
+            API-->>UI: Correctness and text feedback
+            UI-->>Learner: Show and optionally speak feedback
+        end
+        opt Correct answer in guided lesson
+            UI->>UI: Wait for spoken feedback, then automatically request the next letter
+        end
         opt Learner asks for a hint
             UI->>API: POST /api/exercises/:id/hint
             API->>Muse: Request structured Braille guidance
@@ -93,7 +123,6 @@ sequenceDiagram
         end
     end
 
-    API->>DB: Mark completed lesson session
     Learner->>UI: Open dashboard or progress
     UI->>API: GET /api/overview and /api/progress
     API->>DB: Read learner attempts and knowledge

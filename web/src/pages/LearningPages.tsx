@@ -298,13 +298,15 @@ export function LessonDetailPage() {
           </section>
           <p className="lesson-instruction">
             {t(
-              "Listen for the letter, raise its dots, then check your pattern. A wrong answer lets you try again.",
+              "First listen to every letter and its dot numbers in order. Then show what you remember by entering each pattern.",
             )}
           </p>
           <LearningExperience
             key={lessonId}
             lessonId={lessonId}
             audioEnabled={settings?.audioEnabled ?? true}
+            guidedSequence
+            lessonCharacters={lesson.characters}
             onComplete={() => setFinished(true)}
           />
           {finished && (
@@ -505,14 +507,25 @@ export function SettingsPage() {
   const [testMask, setTestMask] = useState(0);
   const [selectedPort, setSelectedPort] = useState("");
   const [deviceBusy, setDeviceBusy] = useState(false);
-  useEffect(() => { void refreshPorts() }, [refreshPorts]);
-  useEffect(() => onInput(input => {
-    if (input.type === "dot") setTestMask(value => virtualBrailleDevice.toggle(value, input.dot));
-    if (input.type === "clear") setTestMask(0);
-  }), [onInput]);
+  useEffect(() => {
+    void refreshPorts();
+  }, [refreshPorts]);
+  useEffect(
+    () =>
+      onInput((input) => {
+        if (input.type === "dot")
+          setTestMask((value) => virtualBrailleDevice.toggle(value, input.dot));
+        if (input.type === "clear") setTestMask(0);
+      }),
+    [onInput],
+  );
   async function deviceAction(action: () => Promise<void>) {
     setDeviceBusy(true);
-    try { await action(); } finally { setDeviceBusy(false); }
+    try {
+      await action();
+    } finally {
+      setDeviceBusy(false);
+    }
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -589,41 +602,158 @@ export function SettingsPage() {
             {saveError && <PageError message={saveError} />}
           </form>
           <section className="device-management">
-            <h2><Cpu size={22} aria-hidden="true" /> {t("Input device")}</h2>
-            <p>{t("Connect a classic Arduino Nano by USB on this Mac. Virtual dots and keyboard input always remain available.")}</p>
+            <h2>
+              <Cpu size={22} aria-hidden="true" /> {t("Input device")}
+            </h2>
             <div className="usb-device-panel" aria-live="polite">
               <div className="usb-device-heading">
                 <Cpu size={28} aria-hidden="true" />
-                <div><strong>{t("USB Braille device")}</strong><small>{t(device.status.phase === "connected" ? "Connected" : device.status.phase === "waiting_approval" ? "Waiting for approval" : device.status.phase === "waiting_device" ? "Waiting for Nano" : device.status.phase === "in_use" ? "In use" : "Not connected")}</small></div>
-              </div>
-              {device.status.message && <p role="status">{t(device.status.message)}</p>}
-              {device.status.device && <p>{device.status.device.id} · {t("Firmware")} {device.status.device.firmwareVersion}</p>}
-              {device.status.phase === "waiting_approval" && device.status.pending && <div className="usb-approval" role="group" aria-label={t("Approve USB peripheral")}>
-                <strong>{t("Approve USB peripheral")}</strong>
-                <p>{device.status.pending.label}</p>
-                <p>{t("Only approve the Nano you connected. The local server will open its USB serial port after approval.")}</p>
-                <div className="usb-actions">
-                  <Button type="button" disabled={deviceBusy} onClick={() => void deviceAction(device.approveConnection)}>{t("Approve and connect")}</Button>
-                  <Button type="button" variant="outline" disabled={deviceBusy} onClick={() => void deviceAction(device.rejectConnection)}>{t("Cancel request")}</Button>
+                <div>
+                  <strong>{t("USB Braille device")}</strong>
+                  <small>
+                    {t(
+                      device.status.phase === "connected"
+                        ? "Connected"
+                        : device.status.phase === "waiting_approval"
+                          ? "Waiting for approval"
+                          : device.status.phase === "waiting_device"
+                            ? "Waiting for Nano"
+                            : device.status.phase === "in_use"
+                              ? "In use"
+                              : "Not connected",
+                    )}
+                  </small>
                 </div>
-              </div>}
-              {device.status.phase === "waiting_device" && <p role="status">{t("Waiting for the Nano handshake…")}</p>}
-              {device.status.phase === "connected"
-                ? <Button type="button" variant="outline" disabled={deviceBusy} onClick={() => void deviceAction(device.disconnect)}>{t("Disconnect USB device")}</Button>
-                : device.status.phase !== "waiting_approval" && device.status.phase !== "waiting_device" && <div className="usb-connect">
-                    <Label htmlFor="usb-port">{t("Available USB serial ports")}</Label>
-                    <select id="usb-port" value={selectedPort || device.ports[0]?.id || ""} onChange={event => setSelectedPort(event.target.value)} disabled={!device.ports.length || deviceBusy}>
-                      {!device.ports.length && <option value="">{t("No USB serial device found")}</option>}
-                      {device.ports.map(port => <option key={port.id} value={port.id}>{port.label}</option>)}
-                    </select>
-                    {device.ports.length > 0 && <p className="usb-available"><Cpu size={16} aria-hidden="true" />{t("USB peripheral available")}</p>}
+              </div>
+              {device.status.message && (
+                <p role="status">{t(device.status.message)}</p>
+              )}
+              {device.status.device && (
+                <p>
+                  {device.status.device.id} · {t("Firmware")}{" "}
+                  {device.status.device.firmwareVersion}
+                </p>
+              )}
+              {device.status.phase === "waiting_approval" &&
+                device.status.pending && (
+                  <div
+                    className="usb-approval"
+                    role="group"
+                    aria-label={t("Approve USB peripheral")}
+                  >
+                    <strong>{t("Approve USB peripheral")}</strong>
+                    <p>{device.status.pending.label}</p>
+                    <p>
+                      {t(
+                        "Only approve the Nano you connected. The local server will open its USB serial port after approval.",
+                      )}
+                    </p>
                     <div className="usb-actions">
-                      <Button type="button" variant="outline" disabled={deviceBusy} onClick={() => void deviceAction(device.refreshPorts)}><Usb size={17} aria-hidden="true" />{t("Scan USB ports")}</Button>
-                      <Button type="button" disabled={deviceBusy || !device.ports.length || device.status.phase === "in_use"} onClick={() => void deviceAction(() => device.requestConnection(selectedPort || device.ports[0]!.id))}>{t("Request connection")}</Button>
+                      <Button
+                        type="button"
+                        disabled={deviceBusy}
+                        onClick={() =>
+                          void deviceAction(device.approveConnection)
+                        }
+                      >
+                        {t("Approve and connect")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={deviceBusy}
+                        onClick={() =>
+                          void deviceAction(device.rejectConnection)
+                        }
+                      >
+                        {t("Cancel request")}
+                      </Button>
                     </div>
-                  </div>}
-              {device.error && <p className="error-message" role="alert">{t(device.error)}</p>}
-              {device.claimError && <p className="error-message" role="alert">{t(device.claimError)}</p>}
+                  </div>
+                )}
+              {device.status.phase === "waiting_device" && (
+                <p role="status">{t("Waiting for the Nano handshake…")}</p>
+              )}
+              {device.status.phase === "connected" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deviceBusy}
+                  onClick={() => void deviceAction(device.disconnect)}
+                >
+                  {t("Disconnect USB device")}
+                </Button>
+              ) : (
+                device.status.phase !== "waiting_approval" &&
+                device.status.phase !== "waiting_device" && (
+                  <div className="usb-connect">
+                    <Label htmlFor="usb-port">
+                      {t("Available USB serial ports")}
+                    </Label>
+                    <select
+                      id="usb-port"
+                      value={selectedPort || device.ports[0]?.id || ""}
+                      onChange={(event) => setSelectedPort(event.target.value)}
+                      disabled={!device.ports.length || deviceBusy}
+                    >
+                      {!device.ports.length && (
+                        <option value="">
+                          {t("No USB serial device found")}
+                        </option>
+                      )}
+                      {device.ports.map((port) => (
+                        <option key={port.id} value={port.id}>
+                          {port.label}
+                        </option>
+                      ))}
+                    </select>
+                    {device.ports.length > 0 && (
+                      <p className="usb-available">
+                        <Cpu size={16} aria-hidden="true" />
+                        {t("USB peripheral available")}
+                      </p>
+                    )}
+                    <div className="usb-actions">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={deviceBusy}
+                        onClick={() => void deviceAction(device.refreshPorts)}
+                      >
+                        <Usb size={17} aria-hidden="true" />
+                        {t("Scan USB ports")}
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={
+                          deviceBusy ||
+                          !device.ports.length ||
+                          device.status.phase === "in_use"
+                        }
+                        onClick={() =>
+                          void deviceAction(() =>
+                            device.requestConnection(
+                              selectedPort || device.ports[0]!.id,
+                            ),
+                          )
+                        }
+                      >
+                        {t("Request connection")}
+                      </Button>
+                    </div>
+                  </div>
+                )
+              )}
+              {device.error && (
+                <p className="error-message" role="alert">
+                  {t(device.error)}
+                </p>
+              )}
+              {device.claimError && (
+                <p className="error-message" role="alert">
+                  {t(device.claimError)}
+                </p>
+              )}
             </div>
             {settings.devices.map((device) => (
               <div className="device-line" key={device.device_id}>
@@ -636,7 +766,11 @@ export function SettingsPage() {
                   <small>{device.firmware_version}</small>
                 </div>
                 <span>
-                  {t(device.serial_number.startsWith("VIRTUAL") ? "Available" : "Saved device")}
+                  {t(
+                    device.serial_number.startsWith("VIRTUAL")
+                      ? "Available"
+                      : "Saved device",
+                  )}
                 </span>
               </div>
             ))}
@@ -646,7 +780,9 @@ export function SettingsPage() {
             >
               <strong>{t("Test your input")}</strong>
               <p>
-                {t("Press the dots below or on your connected Nano to check input before a lesson.")}
+                {t(
+                  "Press the dots below or on your connected Nano to check input before a lesson.",
+                )}
               </p>
               <div
                 className="device-test-grid"

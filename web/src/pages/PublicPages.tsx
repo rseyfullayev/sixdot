@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, Volume2, Hand, Sparkles } from "lucide-react";
+import { ArrowRight, Volume2, Hand, Sparkles, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth-context";
@@ -76,6 +84,111 @@ export function LandingPage() {
             </span>
           </div>
         </div>
+      </section>
+      <section
+        className="pricing-section"
+        id="pricing"
+        aria-labelledby="pricing-title"
+      >
+        <div className="pricing-intro">
+          <span className="pricing-eyebrow">{t("Simple plans")}</span>
+          <h2 id="pricing-title">{t("Choose how you learn.")}</h2>
+          <p>
+            {t(
+              "Start with the full Braille learning path, then add more AI coaching when you need it.",
+            )}
+          </p>
+        </div>
+        <div className="pricing-grid">
+          <Card className="pricing-card">
+            <CardHeader>
+              <CardTitle>{t("Free")}</CardTitle>
+              <CardDescription>
+                {t("Build a steady Braille practice.")}
+              </CardDescription>
+              <div className="pricing-amount">
+                <span>$0</span>
+                <small>{t("forever")}</small>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ul className="pricing-features">
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("All beginner lessons")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Keyboard and USB Nano input")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Progress tracking")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("A limited number of AI hints")}
+                </li>
+              </ul>
+            </CardContent>
+            <CardFooter>
+              <Link
+                className="pricing-button pricing-button-outline"
+                to="/register"
+              >
+                {t("Start learning")} <ArrowRight aria-hidden="true" />
+              </Link>
+            </CardFooter>
+          </Card>
+          <Card className="pricing-card pricing-card-premium">
+            <CardHeader>
+              <div className="pricing-title-row">
+                <CardTitle>{t("Premium")}</CardTitle>
+                <Badge>{t("More coaching")}</Badge>
+              </div>
+              <CardDescription>
+                {t("More room to practice with your AI coach.")}
+              </CardDescription>
+              <div className="pricing-amount">
+                <span>$9.99</span>
+                <small>{t("per month")}</small>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ul className="pricing-features">
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Everything in Free")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Expanded Muse Glimmer hints")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Personalized practice guidance")}
+                </li>
+                <li>
+                  <Check aria-hidden="true" />
+                  {t("Cancel any time")}
+                </li>
+              </ul>
+            </CardContent>
+            <CardFooter>
+              <Link
+                className="pricing-button pricing-button-premium"
+                to="/register"
+              >
+                {t("Choose Premium")} <ArrowRight aria-hidden="true" />
+              </Link>
+            </CardFooter>
+          </Card>
+        </div>
+        <p className="pricing-note">
+          {t(
+            "Preview pricing. Payments and premium access are not enabled yet.",
+          )}
+        </p>
       </section>
       <section className="landing-close">
         <h2>{t("Your next letter is waiting.")}</h2>
@@ -207,7 +320,7 @@ function AuthPage({ mode }: { mode: "login" | "register" }) {
             {t(
               mode === "register"
                 ? "Already have an account?"
-                : "New to sixdots?",
+                : "New to sixdot?",
             )}{" "}
             <Link to={mode === "register" ? "/login" : "/register"}>
               {t(mode === "register" ? "Log in" : "Create an account")}

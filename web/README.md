@@ -1,4 +1,4 @@
-# sixdots frontend
+# sixdot frontend
 
 React, Vite, React Router, and shadcn/ui power the local Braille learning interface. The public routes are `/`, `/login`, and `/register`. The authenticated routes are `/dashboard`, `/lessons`, `/lessons/:id`, `/practice`, `/progress`, and `/settings`.
 

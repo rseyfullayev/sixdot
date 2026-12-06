@@ -18,12 +18,12 @@ export class DeviceLineFramer {
   }
 }
 
-/** sixdots/1: newline-terminated ASCII, at most 80 bytes per line. */
+/** sixdot/1: newline-terminated ASCII, at most 80 bytes per line. */
 export function parseDeviceLine(line: string): DeviceMessage | null {
   const value = line.trim();
   if (!value || value.length > 80) return null;
   const parts = value.split(",");
-  if (parts[0] === "HELLO" && parts.length === 4 && parts[1] === "1" && /^SIXDOTS-[A-Z0-9-]{1,24}$/.test(parts[2]!) && /^[0-9]+(?:\.[0-9]+){0,2}$/.test(parts[3]!)) {
+  if (parts[0] === "HELLO" && parts.length === 4 && parts[1] === "1" && /^SIXDOTS?-[A-Z0-9-]{1,24}$/.test(parts[2]!) && /^[0-9]+(?:\.[0-9]+){0,2}$/.test(parts[3]!)) {
     return { type: "hello", deviceId: parts[2]!, firmwareVersion: parts[3]! };
   }
   if (parts[0] !== "E" || parts.length < 3 || !/^(?:0|[1-9][0-9]{0,4})$/.test(parts[1]!) || Number(parts[1]) > 65535) return null;

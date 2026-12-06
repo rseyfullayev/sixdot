@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Implement the user-facing local sixdots Braille learning application described in `docs/architecture/er_diagram.md`, `docs/architecture/seq_diagram.md`, and the Student Hackathon 2026 technical brief. The ER and sequence diagrams are the architecture source of truth. Run the app and PostgreSQL locally; do not add cloud deployment unless a later goal explicitly changes this constraint.
+Implement the user-facing local sixdot Braille learning application described in `docs/architecture/er_diagram.md`, `docs/architecture/seq_diagram.md`, and the Student Hackathon 2026 technical brief. The ER and sequence diagrams are the architecture source of truth. Run the app and PostgreSQL locally; do not add cloud deployment unless a later goal explicitly changes this constraint.
 
 ## Hackathon rulebook
 
