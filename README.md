@@ -7,6 +7,7 @@ Built for the **Education & Learning** theme of Student Hackathon 2026, sixdot c
 ## Table of contents
 
 - [What you can do](#what-you-can-do)
+- [Device](#device)
 - [Learning experience](#learning-experience)
 - [Voice guide](#voice-guide)
 - [Accessibility](#accessibility)
@@ -25,6 +26,12 @@ Built for the **Education & Learning** theme of Student Hackathon 2026, sixdot c
 - Use a classic Arduino Nano over USB as an optional six-button input device.
 - Hear spoken prompts, check answers, and request an optional Braille coach hint.
 - Move around the app with the voice guide or standard navigation.
+
+## Device
+
+The six-button USB Braille device prototype:
+
+![sixdot six-button USB Braille device](docs/images/sixdot-device.jpg)
 
 ## Learning experience
 
