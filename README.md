@@ -1,6 +1,6 @@
 # sixdot
 
-**Learn Braille by touch.** sixdot is an interactive learning app for English uncontracted six-dot Braille. It combines short lessons, tactile pattern practice, spoken guidance, and immediate feedback.
+**Learn Braille by touch.** sixdot is an interactive learning app for English & Turkish uncontracted six-dot Braille. It combines short lessons, tactile pattern practice, spoken guidance, and immediate feedback.
 
 Built for the **Education & Learning** theme of Student Hackathon 2026, sixdot currently teaches the letters A–J across two lessons. It is a working prototype; its learning approach and outcomes have not been validated through a learner study.
 
