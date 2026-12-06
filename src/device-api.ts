@@ -4,6 +4,7 @@ import { getAuthUser } from "./auth.js";
 import { pool } from "./db.js";
 import { DeviceBridge } from "./device-bridge.js";
 import { serialAdapter } from "./device-serial.js";
+import { readRequestBytes, sendJson as json } from "./http.js";
 
 export const deviceBridge = new DeviceBridge(serialAdapter);
 const idBody = z.object({ id: z.string().min(1).max(200) });
@@ -11,19 +12,9 @@ const requestBody = z.object({ requestId: z.uuid() });
 const claimBody = z.object({ clientId: z.uuid() });
 const streams = new Map<string, number>();
 
-function json(res: ServerResponse, status: number, value: unknown) {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-  res.end(JSON.stringify(value));
-}
 async function body(req: IncomingMessage) {
-  const chunks: Buffer[] = [];
-  let length = 0;
-  for await (const chunk of req) {
-    length += chunk.length;
-    if (length > 1024) throw new Error("Request too large.");
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  const bytes = await readRequestBytes(req, 1024, "Request too large.");
+  return JSON.parse(bytes.toString("utf8")) as unknown;
 }
 function localOrigin(req: IncomingMessage) {
   const raw = req.headers.origin;

@@ -24,7 +24,7 @@ sequenceDiagram
         end
         UI->>API: POST /api/voice/interpret (transcript and current route)
         API->>DB: Read current lesson catalog and optional session
-        API->>Muse: Classify allowed destination, lesson, or action
+        API->>Muse: Classify an allowed destination, lesson or action
         Muse-->>API: Structured intent
         API->>API: Validate against catalog and derive route and reply
         API-->>UI: Validated action, route, and visible reply
