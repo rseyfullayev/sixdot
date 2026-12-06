@@ -53,6 +53,7 @@ export function PracticePage() {
               key={selected.lesson_id}
               lessonId={selected.lesson_id}
               audioEnabled={settings?.audioEnabled ?? true}
+              autoCheckDelayMs={1500}
             />
           )}
         </>

@@ -248,6 +248,7 @@ const turkish: Record<string, string> = {
   'Virtual six-button Braille device': 'Sanal altı düğmeli Braille aygıtı',
   'Dot {dot}': '{dot}. nokta',
   'Use keys 1 to 6 or click the dots. Press Enter to check.': '1–6 tuşlarını kullan veya noktalara tıkla. Kontrol etmek için Enter’a bas.',
+  'Practice checks your pattern after a short pause.': 'Kısa bir aradan sonra alıştırma desenini otomatik kontrol eder.',
   'Working…': 'İşleniyor…',
   'Start practice': 'Alıştırmaya başla',
   'Load letter': 'Harfi yükle',
