@@ -29,7 +29,7 @@ sequenceDiagram
         API->>API: Validate against catalog and derive route and reply
         API-->>UI: Validated action, route, and visible reply
         alt Navigation to a page or lesson
-            UI->>UI: Navigate; protected route redirects through sign-in
+            UI->>UI: Navigate, redirecting protected routes through sign-in
         else Action in active lesson
             UI->>UI: Run existing start, next, check, clear, repeat, hint, or dot handler
         end
@@ -71,12 +71,12 @@ sequenceDiagram
         UI->>UI: Display each letter and its pattern
         UI-->>Learner: Speak letter, then name its raised dots in numeric order with pauses
     end
-    UI-->>Learner: Teaching complete; begin recall assessment
+    UI-->>Learner: Teaching complete, begin recall assessment
     UI->>API: POST /api/sessions
     API->>DB: Create learner session with connected or virtual device
     API-->>UI: Session ID
 
-    loop For each letter; after a correct answer, request the next letter or completion state
+    loop For each letter after a correct answer, request the next letter or completion state
         UI->>API: POST /api/sessions/:id/next?order=lesson (Lessons page)
         API->>DB: Read knowledge and session exercises
         alt Exercise remains
@@ -92,7 +92,7 @@ sequenceDiagram
             API-->>UI: Lesson complete
         end
         Learner->>UI: Toggle dots by browser button or keyboard
-        UI->>UI: Update the six-bit Braille cell; do not submit an attempt
+        UI->>UI: Update the six-bit Braille cell without submitting an attempt
         opt Physical Nano input
             Learner->>Nano: Press a dot, Confirm, or Clear button
             Nano-->>Bridge: Debounced, versioned serial event
